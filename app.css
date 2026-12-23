@@ -163,3 +163,25 @@ main>h1,main>div>h1,.tanpacetak h1{width:fit-content;justify-self:start;font-siz
 .petak>.ik,.petak>svg.i{color:var(--aksen-tua);width:28px;height:28px}
 @media(prefers-reduced-motion:no-preference){.mini i{transform-origin:bottom;animation:naik .5s ease-out backwards}.kelaskad:hover .mini:not(.kosong) i{filter:brightness(1.15)}}
 @media(max-width:820px){main>h1,main>div>h1,.tanpacetak h1{font-size:1.55rem}}
+/* Tema Lavender Riang: untuk skrin sahaja, borang cetak tidak terjejas */
+@media screen{:root{--tinta:#2e1c63;--biru:#6a3fd6;--aksen:#35d9ca;--aksen-sisi:#128f85;--aksen-tua:#0c857b;--aksen-lembut:#dff8f5;--latar:#faf8ff;--garis:#e0d8f5;--lembut:#efe9ff;--utama:#c6b3ff;--utama-sisi:#8f74e0}
+body{background:linear-gradient(#8f74e014 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,#8f74e014 1px,transparent 1px) 0 0/26px 100%,var(--latar)}
+#nav{background:#fff;color:var(--tinta);box-shadow:1px 0 0 var(--garis)}#nav a{color:var(--tinta)}#nav a:hover{background:var(--lembut)}#nav a[aria-current]{background:var(--utama);color:var(--tinta);box-shadow:0 3px 0 var(--utama-sisi)}
+.jenama b{background:var(--utama)}
+.pentas{background:var(--utama);color:var(--tinta);box-shadow:0 7px 0 var(--utama-sisi),0 26px 40px -24px var(--utama-sisi)}.pentas p,.grafbaris,.grafangka{color:var(--tinta)}.grafangka b{color:var(--tinta)}
+.petakan{background:repeating-linear-gradient(90deg,#ffffff8c 0 1px,transparent 1px 19px),repeating-linear-gradient(#ffffff8c 0 1px,transparent 1px 19px),#ffffff38;border-color:#ffffffa0}
+.grafpil button{background:#ffffff73;border-color:transparent;color:var(--tinta)}.grafpil button:hover{background:#ffffffb0}.grafpil .malap{color:var(--tinta);opacity:.65;border-color:var(--tinta)}.grafpil button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}.grafpil{scrollbar-color:var(--utama-sisi) transparent}
+.btn.utama,.btn.aksen{background:var(--biru);border-color:var(--biru);color:#fff;--sisi:#43239a}.btn.utama:hover,.btn.aksen:hover{background:#43239a;border-color:#43239a}
+.pil button[aria-pressed=true]{background:var(--utama);border-color:var(--utama);color:var(--tinta);box-shadow:0 1px 0 var(--utama-sisi)}.bahasa .kini{background:var(--utama);color:var(--tinta)}
+.jenis button[aria-pressed=true]{background:var(--utama);border-color:var(--utama);color:var(--tinta);box-shadow:0 6px 0 var(--utama-sisi),0 20px 26px -14px var(--utama-sisi)}.jenis button[aria-pressed=true] :is(.nota2,.pc){color:var(--tinta)}.jenis button[aria-pressed=true] .bar{background:#ffffff80}.jenis button[aria-pressed=true] .bar i{background:var(--tinta)}
+.kad{box-shadow:0 1px 0 #fff inset,0 3px 0 var(--garis),0 12px 24px -18px var(--utama-sisi)}.jenis button:not([aria-pressed=true]),.btn:not(.utama,.aksen,.kosong,.bahaya),.tp,.tok{--sisi:var(--garis)}.jenis button:not([aria-pressed=true]){box-shadow:0 6px 0 var(--garis)}
+.tp:not([aria-pressed=true]):not(:has(:checked)){box-shadow:0 4px 0 var(--garis)}.spteks{border-color:var(--utama)}.kemlabel{color:var(--aksen-tua)}.kemkepala{border-color:var(--utama)}.tarikh:not(.undur){background:var(--latar)}.bar{background:var(--lembut)}
+main>h1,main>div>h1,.tanpacetak h1{background-image:linear-gradient(100deg,transparent .12em,var(--aksen) .3em calc(100% - .3em),transparent calc(100% - .12em))}
+.tambah,b.tambah{color:#2f4fc4!important}.toklima .tambah{background:#2f4fc4;color:#fff!important;box-shadow:0 4px 0 #1c2f6b}
+@media(max-width:820px){#nav{box-shadow:0 -1px 0 var(--garis)}}
+input[type=radio]{accent-color:var(--biru)}
+.btn.telus{background:#ffffff73;color:var(--tinta);border-color:transparent;--sisi:var(--utama-sisi)}
+.grafpil button:focus-visible{outline-color:var(--tinta)}.pil button:not([aria-pressed=true]){--sisi:var(--garis)}
+.murid:focus-within{background:var(--lembut)}.murid:hover{background:var(--latar)}.bahasa,.segerak{box-shadow:0 2px 0 var(--garis)}
+.mini.kosong i{background:var(--garis)}dialog::backdrop{background:#2e1c6399}.lekat{box-shadow:0 8px 28px #2e1c6333}
+}

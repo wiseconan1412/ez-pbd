@@ -90,13 +90,17 @@ const pukul = t => new Date(t).toLocaleTimeString(lokasi(), { hour: '2-digit', m
 const contoh = () => lokal.get('contoh') === '1';
 let keadaan = '', masaSegerak;
 const belumSegerak = () => Number(lokal.get('ubah') || 0) > Number(lokal.get('segerak') || 0);
+const akaunLama = () => { try { return JSON.parse(lokal.get('akaun')); } catch { return null; } };
+// Gambar profil Google; huruf pertama e-mel kelihatan jika gambar tiada atau tiada internet.
+const avatar = a => `<span class="avatar ${drive.bersambung() ? '' : 'putus'}" aria-hidden="true">${h((a.emel[0] || '?').toUpperCase())}${/^https:\/\/lh\d+\.googleusercontent\.com\//.test(a.foto || '') ? `<img src="${h(a.foto)}" alt="" referrerpolicy="no-referrer">` : ''}</span>`;
+document.addEventListener('error', e => { if (e.target.matches?.('.avatar img')) e.target.remove(); }, true);
 function lukisAtas() {
+  const ak = contoh() ? null : akaunLama();
   const c = contoh() ? ['tunggu', L('Data contoh', 'Sample data')] : keadaan === 'jalan' ? ['tunggu', L('Menyegerak…', 'Syncing…')] : keadaan === 'ralat' ? ['ralat', L('Gagal segerak', 'Sync failed')] : keadaan === 'akaun' ? ['ralat', L('Akaun berbeza · Semak', 'Different account · Check')]
     : !idKlien() ? ['', L('Drive belum disediakan', 'Drive not set up')] : !drive.bersambung() ? ['tunggu', belumSegerak() ? L('Belum ke Drive · Sambung', 'Not in Drive yet · Connect') : L('Sambung Drive', 'Connect Drive')]
       : belumSegerak() ? ['tunggu', L('Menunggu segerak', 'Waiting to sync')] : ['ok', `${L('Disimpan ke Drive', 'Saved to Drive')} ${lokal.get('segerak') ? pukul(Number(lokal.get('segerak'))) : ''}`];
-  $('#atas').innerHTML = `<div class="jenama kecil"><b>EZ</b>PBD@FH</div><button class="bahasa" data-a="bahasa" aria-label="${L('Tukar ke bahasa Inggeris', 'Switch to Malay')}"><span class="${inggeris() ? '' : 'kini'}">BM</span><span class="${inggeris() ? 'kini' : ''}">EN</span></button><button class="segerak" data-a="segerak"><span class="titik ${c[0]}"></span>${h(c[1])}</button>`;
+  $('#atas').innerHTML = `<div class="jenama kecil"><b>EZ</b>PBD@FH</div><button class="bahasa" data-a="bahasa" aria-label="${L('Tukar ke bahasa Inggeris', 'Switch to Malay')}"><span class="${inggeris() ? '' : 'kini'}">BM</span><span class="${inggeris() ? 'kini' : ''}">EN</span></button><button class="segerak ${ak ? 'berakaun' : ''}" data-a="segerak">${ak ? avatar(ak) : ''}<span class="akteks">${ak ? `<span class="emel">${h(ak.emel)}</span>` : ''}<span class="status"><span class="titik ${c[0]}"></span><span class="stteks">${h(c[1])}</span></span></span></button>`;
 }
-const akaunLama = () => { try { return JSON.parse(lokal.get('akaun')); } catch { return null; } };
 let akaunDisahkan = false, pilihAkaun = false, semakan = null;
 const semakAkaun = () => semakan ||= semakAkaunIni().finally(() => { semakan = null; });
 // Pulangkan true hanya jika rekod dalam peranti ini milik akaun yang disambungkan. Tiada apa-apa dihantar sebelum itu.
@@ -132,7 +136,8 @@ async function jalanSegerak(manual) {
     const mula = Date.now(), r = await drive.segerak();
     lokal.set('segerak', mula); lokal.set('fail', r.id); keadaan = '';
     if (r.masuk && !dlg.open && !main.contains(document.activeElement?.closest('input,textarea'))) lukis();
-    if (manual) { if (!dlg.open && location.hash === '#/tetapan') lukis(); toast(L('Semua rekod sudah disimpan ke Google Drive.', 'All records are saved to Google Drive.')); }
+    if (!dlg.open && location.hash === '#/tetapan' && !main.contains(document.activeElement?.closest('input,textarea,select'))) lukis();
+    if (manual) { toast(L('Semua rekod sudah disimpan ke Google Drive.', 'All records are saved to Google Drive.')); }
     if (belumSegerak()) jadualSegerak();
   } catch (e) { keadaan = drive.bersambung() ? 'ralat' : ''; if (manual || keadaan) toast(e.message === 'Failed to fetch' ? L('Tiada internet. Rekod selamat dalam peranti ini.', 'No internet. Your records are safe on this device.') : e.message); }
   lukisAtas();
@@ -393,7 +398,7 @@ function sTetapan() {
   const f = lokal.get('fail');
   return `<h1>${L('Tetapan', 'Settings')}</h1>
   ${contoh() ? ('<section class="amaran baris antara"><span>' + L('EZ-PBD sedang menggunakan <strong>data contoh</strong>. Ia tidak dihantar ke Drive.', 'EZ-PBD is using <strong>sample data</strong>. It is not sent to Drive.') + '</span><button class="btn bahaya" data-a="contohPadam">' + L('Padam data contoh', 'Delete sample data') + '</button></section>') : ''}
-  <section class="kad borang"><h2>Google Drive</h2><p class="pudar">${L('Semua rekod disimpan dalam satu Google Sheets, dalam folder EZ-PBD di Drive cikgu. EZ-PBD tidak boleh melihat fail lain.', 'All records are saved in one Google Sheet, in the EZ-PBD folder in your Drive. EZ-PBD cannot see your other files.')}</p>${akaunLama() && !contoh() ? `<p>${L('Rekod dalam peranti ini milik', 'Records on this device belong to')} <strong class="emel">${h(akaunLama().emel)}</strong></p>` : ''}
+  <section class="kad borang"><h2>Google Drive</h2><p class="pudar">${L('Semua rekod disimpan dalam satu Google Sheets, dalam folder EZ-PBD di Drive cikgu. EZ-PBD tidak boleh melihat fail lain.', 'All records are saved in one Google Sheet, in the EZ-PBD folder in your Drive. EZ-PBD cannot see your other files.')}</p>${akaunLama() && !contoh() ? `<div class="akaunkad">${avatar(akaunLama())}<div><strong class="emel">${h(akaunLama().emel)}</strong><br><span class="pudar">${drive.bersambung() ? L('Sedang bersambung', 'Connected now') : L('Tidak bersambung. Rekod dalam peranti ini milik akaun ini.', 'Not connected. Records on this device belong to this account.')}</span></div></div>` : ''}
     <div class="baris"><button type="button" class="btn utama" data-a="segerak">${drive.bersambung() ? L('Segerak sekarang', 'Sync now') : L('Sambung dan segerak', 'Connect and sync')}</button>${f ? `<a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f)}">${L('Buka fail', 'Open file')}</a>` : ''}${drive.bersambung() ? ('<button type="button" class="btn kosong" data-a="putus">' + L('Putuskan', 'Disconnect') + '</button>') : ''}</div>
     <details><summary>Google Client ID</summary><form class="borang" data-f="client">${medan('Google Client ID', `<input name="client" value="${h(idKlien())}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false">`)}<div class="baris"><button class="btn">${L('Simpan ID', 'Save ID')}</button></div></form></details>
     <p class="pudar">${L('Ubah rekod dalam EZ-PBD sahaja. Perubahan yang ditaip terus dalam Google Sheets tidak dikesan.', 'Change records in EZ-PBD only. Edits typed directly in Google Sheets are not detected.')}</p></section>

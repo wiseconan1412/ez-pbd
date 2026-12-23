@@ -48,9 +48,9 @@ async function api(url, method = 'GET', body) {
 const cari = async jenis => (await api(`${DRV}?${new URLSearchParams({
   q: `appProperties has { key='ezpbd' and value='${jenis}' } and trashed=false`, orderBy: 'createdTime', fields: 'files(id)', spaces: 'drive' })}`)).files[0]?.id;
 export async function akaun() {
-  const { user } = await api('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)');
+  const { user } = await api('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,photoLink)');
   if (!user?.permissionId) throw Error(L('Akaun Google tidak dapat disahkan. Cuba sambung semula.', 'The Google account could not be verified. Try connecting again.'));
-  return { id: user.permissionId, emel: user.emailAddress || '' };
+  return { id: user.permissionId, emel: user.emailAddress || '', foto: user.photoLink || '' };
 }
 export const failData = () => cari('data');
 async function sediaFail() {

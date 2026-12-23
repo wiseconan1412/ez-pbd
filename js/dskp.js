@@ -24,6 +24,17 @@ function barisan(items) {
   return lines;
 }
 
+// Tajuk kemahiran: "1.0 Listening Skills", "ASPEK 1.0 : KEMAHIRAN PERGERAKAN (DOMAIN PSIKOMOTOR)".
+const TAJUK = /^(?:(?:ASPEK|BIDANG|MODUL|KEMAHIRAN|TEMA|TAJUK)\s*)?(\d{1,2})\s*\.\s*0(?!\d)\s*[:.\-–]?\s*(\p{L}.{2,79})$/iu;
+const ASPEK = /^ASPEK\s*(\d{1,2})\s*:\s*(\p{L}.{2,79})$/iu;
+export function bacaTajuk(baris) {
+  const m = bersih(baris).match(TAJUK) || bersih(baris).match(ASPEK); if (!m || /\.{3}|…/.test(m[2])) return null;
+  let t = m[2].replace(/\s*\(\s*DOMAIN.*$/i, '').replace(/[\s.:]+$/, '');
+  if (t === t.toUpperCase()) t = t.toLowerCase().replace(/\p{L}+/gu, (k, i) => i && /^(dan|dalam|untuk|dengan|and|of|in|the)$/.test(k) ? k : k[0].toUpperCase() + k.slice(1));
+  return t ? [m[1], t] : null;
+}
+const tajukHalaman = items => barisan(items).map(l => bacaTajuk(cantum(l.a, 1e3).map(a => a.s).join(' '))).filter(Boolean);
+
 export function bacaHalaman(items) {
   const lines = barisan(items).map(l => ({ y: l.y, a: cantum(l.a, 1.2) }));
   const codes = [], pusat = [];
@@ -87,25 +98,27 @@ export const bandingKod = (a, b) => {
 export function kumpul(halaman) {
   const bah = [];
   let kini = null;
-  for (const { n, sp } of halaman) for (const s of sp) {
+  for (const { n, sp, kem = [] } of halaman) { for (const s of sp) {
     const ada = kini?.m.get(s.kod);
     if (!kini || (s.kod === '1.1.1' && ada && kunci(ada.teks) !== kunci(s.teks))) {
-      kini = { dari: n, hingga: n, m: new Map() }; bah.push(kini);
+      kini = { dari: n, hingga: n, m: new Map(), kem: new Map() }; bah.push(kini);
       kini.m.set(s.kod, { ...s, hal: n });
     } else if (!ada) kini.m.set(s.kod, { ...s, hal: n });
     else if (kunci(ada.teks) !== kunci(s.teks)) ada.beza = true;
     kini.hingga = n;
   }
+  for (const [no, t] of kem) if (kini && !kini.kem.has(no) && sp.some(s => s.kod.split('.')[0] === no)) kini.kem.set(no, t);
+  }
   return bah.map(b => ({
     dari: b.dari, hingga: b.hingga,
-    sp: [...b.m.values()].map(s => ({ ...s, tiada: !s.teks || /^(no learning standard|tiada standard)/i.test(s.teks) }))
+    sp: [...b.m.values()].map(s => ({ ...s, bidang: b.kem.get(s.kod.split('.')[0]) || '', tiada: !s.teks || /^(no learning standard|tiada standard)/i.test(s.teks) }))
       .sort((a, b) => bandingKod(a.kod, b.kod)),
   }));
 }
 
 export async function bacaPdf(pdfjs, data, lapor = () => {}, opsyen = {}) {
   const doc = await pdfjs.getDocument({ data, isEvalSupported: false, ...opsyen }).promise;
-  const hal = []; let adaTeks = 0;
+  const hal = []; let adaTeks = 0, lalu = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const pg = await doc.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
     const items = tc.items.filter(i => i.str).map(i => {
@@ -113,8 +126,9 @@ export async function bacaPdf(pdfjs, data, lapor = () => {}, opsyen = {}) {
       return { s: i.str, x: m[4], y: m[5], w: i.width };
     });
     adaTeks += items.length;
-    const sp = bacaHalaman(items);
-    if (sp.length) hal.push({ n, sp });
+    // Tajuk mungkin berada pada halaman sebelum jadual SP.
+    const sp = bacaHalaman(items), kem = tajukHalaman(items);
+    if (sp.length) hal.push({ n, sp, kem: [...kem, ...lalu] }); lalu = kem;
     lapor(n, doc.numPages); pg.cleanup();
   }
   const jumlah = doc.numPages; await doc.destroy();
@@ -123,11 +137,12 @@ export async function bacaPdf(pdfjs, data, lapor = () => {}, opsyen = {}) {
 
 // Sandaran: tampal teks. Setiap SP bermula dengan kod pada awal baris.
 export function bacaTeks(teks) {
-  const sp = [];
+  const sp = [], kem = [];
   for (const b of teks.split(/\r?\n/)) {
     const m = b.trim().match(KOD);
-    if (m) sp.push({ kod: m[1], teks: m[2] });
+    const t = !m && bacaTajuk(b);
+    if (m) sp.push({ kod: m[1], teks: m[2] }); else if (t) kem.push(t);
     else if (sp.length && b.trim()) sp[sp.length - 1].teks += ' ' + b.trim();
   }
-  return kumpul([{ n: 1, sp: sp.map(s => ({ ...s, teks: bersih(s.teks) })) }]);
+  return kumpul([{ n: 1, kem, sp: sp.map(s => ({ ...s, teks: bersih(s.teks) })) }]);
 }

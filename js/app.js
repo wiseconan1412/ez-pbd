@@ -2,6 +2,7 @@ import { data, buka, simpan, padam, ambil, senarai, bilaUbah, bilaRalat, gabung,
 import { L, inggeris, lokasi, tukarBahasa } from './bahasa.js';
 import * as drive from './drive.js';
 import { agihTp } from './agih.js';
+import { pasangBorang } from './cetak.js';
 import { bacaPdf, bacaTeks, bandingKod } from './dskp.js';
 
 /* ---------- Bantuan ---------- */
@@ -18,7 +19,7 @@ const idKlien = () => lokal.get('client') || CLIENT;
 const IK = {
   utama: 'M3 11 12 4l9 7v9H3zM9 20v-6h6v6', rekod: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', token: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.500l-5.400 3 1.200-6L3.300 9.300l6.100-.7z',
   cadangan: 'M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8', ringkasan: 'M4 20V10M10 20V4M16 20v-7M21 20H3', kelas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500',
-  sp: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14', tetapan: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5', lagi: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', nota: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7',
+  cetak: 'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z', sp: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14', tetapan: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5', lagi: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', nota: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7',
 };
 // Ikon jantina: bentuk dan warna berbeza, dengan label untuk pembaca skrin.
 const ikJantina = j => j === 'L' || j === 'P' ? `<svg class="jan j${j}" viewBox="0 0 24 24" role="img" aria-label="${j === 'L' ? L('Lelaki', 'Male') : L('Perempuan', 'Female')}"><title>${j === 'L' ? L('Lelaki', 'Male') : L('Perempuan', 'Female')}</title><path d="${j === 'L' ? 'M10 8.500a5.700 5.700 0 1 0 0 11.400a5.700 5.700 0 0 0 0-11.400M14.200 10L20 4M14.800 4H20v5.200' : 'M12 3a5.700 5.700 0 1 0 0 11.400A5.700 5.700 0 0 0 12 3M12 14.400V22M8.500 18.500h7'}"/></svg>` : '';
@@ -64,6 +65,14 @@ const muridAjar = a => { const k = new Set(senarai('kecuali', x => x.ajarId === 
 // SP sah dari sesi "mula" hingga "tamat", supaya DSKP baharu tidak mengubah rekod sesi lama.
 const spUntuk = (s, t) => senarai('sp', x => x.subjekId === s && Number(x.tahun) === Number(t) && (!x.mula || x.mula <= sesi()) && (!x.tamat || x.tamat >= sesi())).sort((a, b) => bandingKod(a.kod, b.kod));
 const spAjar = a => spUntuk(a.subjekId, a.kelas.tahun);
+// Kemahiran: nama daripada DSKP, atau nama lazim KSSR bagi SP yang dimuat naik sebelum ciri ini ada.
+const KEM_LAZIM = [[/inggeris|english/i, ['Listening Skills', 'Speaking Skills', 'Reading Skills', 'Writing Skills', 'Language Arts']], [/melayu/i, ['Kemahiran Mendengar dan Bertutur', 'Kemahiran Membaca', 'Kemahiran Menulis', 'Aspek Seni Bahasa', 'Aspek Tatabahasa']]];
+const noKem = kod => String(kod).split('.')[0];
+function ikutKem(sps) {
+  const m = new Map(); for (const s of sps) { const k = noKem(s.kod); if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
+  return [...m].map(([no, sp]) => { const penuh = sp.find(s => s.bidang)?.bidang || KEM_LAZIM.find(x => x[0].test(ambil('subjek', sp[0].subjekId)?.nama || ''))?.[1][no - 1] || '', nama = penuh.replace(/ Skills$/i, ''); return { no, sp, penuh, nama, tajuk: `${no}.0${nama ? ' ' + nama : ''}` }; });
+}
+const pilihSp = (sps, kini) => ikutKem(sps).map(k => `<optgroup label="${h(k.tajuk)}">${pilih(k.sp.map(s => [s.id, `${s.kod} ${s.teks}`]), kini)}</optgroup>`).join('');
 const tpId = (m, s) => `${m}.${s}`, tpNilai = (m, s) => ambil('tp', tpId(m, s))?.nilai ?? '';
 function purata(muridId, sps) {
   const n = sps.map(s => tpNilai(muridId, s.id)).filter(v => v !== '' && v !== 'TD').map(Number);
@@ -194,12 +203,12 @@ function rekodPbd(a) {
   st.sp[a.id] = sp.id;
   const isi = murid.filter(m => tpNilai(m.id, sp.id) !== '').length, belum = murid.length - isi, tk = tarikhTp(), undur = tk !== hariIni();
   const papar = st.tapis === 'belum' ? murid.filter(m => tpNilai(m.id, sp.id) === '' || st.baruIsi?.has(m.id)) : murid;
-  return `<section class="kad borang"><div><label for="pilsp" class="lab">${L('Standard Pembelajaran', 'Learning Standard (SP)')}</label><div class="spnav"><button class="btn" data-a="spGerak" data-g="-1" aria-label="${L('SP sebelum', 'Previous SP')}" ${sps[0] === sp ? 'disabled' : ''}>${ik('kiri')}</button><select id="pilsp" data-c="sp">${pilih(sps.map(s => [s.id, `${s.kod} ${s.teks}`]), sp.id)}</select><button class="btn" data-a="spGerak" data-g="1" aria-label="${L('SP seterusnya', 'Next SP')}" ${sps.at(-1) === sp ? 'disabled' : ''}>${ik('kanan')}</button></div></div>
-    <p class="spteks"><strong>${h(sp.kod)}</strong> ${h(sp.teks)}</p>
+  return `<section class="kad borang"><div><label for="pilsp" class="lab">${L('Standard Pembelajaran', 'Learning Standard (SP)')}</label><div class="spnav"><button class="btn" data-a="spGerak" data-g="-1" aria-label="${L('SP sebelum', 'Previous SP')}" ${sps[0] === sp ? 'disabled' : ''}>${ik('kiri')}</button><select id="pilsp" data-c="sp">${pilihSp(sps, sp.id)}</select><button class="btn" data-a="spGerak" data-g="1" aria-label="${L('SP seterusnya', 'Next SP')}" ${sps.at(-1) === sp ? 'disabled' : ''}>${ik('kanan')}</button></div></div>
+    <p class="spteks"><span class="kemlabel">${h(ikutKem(sps).find(k => k.sp.includes(sp)).tajuk)}</span><strong>${h(sp.kod)}</strong> ${h(sp.teks)}</p>
     <div class="tarikh ${undur ? 'undur' : ''}"><label for="tkh" class="lab">${L('Tarikh penilaian', 'Assessment date')}</label><div class="baris"><div class="pil"><button data-a="tarikh" data-v="0" aria-pressed="${!undur}">${L('Hari ini', 'Today')}</button><button data-a="tarikh" data-v="-1" aria-pressed="${tk === anjakHari(-1)}">${L('Semalam', 'Yesterday')}</button></div><input type="date" id="tkh" data-c="tarikh" value="${tk}" max="${hariIni()}"></div>${undur ? `<p><strong>${L('TP akan direkod pada', 'TP will be recorded on')} ${tarikhMs(tk)}.</strong> ${L('Tekan Hari ini apabila selesai.', 'Tap Today when you are done.')}</p>` : ''}<div id="tukartkh">${tukarTarikh(murid, sp, tk)}</div></div>
     <div><div class="baris antara pudar" style="margin-bottom:6px"><span id="kira">${isi} / ${murid.length} ${L('direkod', 'recorded')}</span><span class="lp">${L('1–6 untuk TP, T untuk TD, anak panah untuk bergerak', '1–6 for TP, T for TD, arrow keys to move')}</span></div><div class="bar"><i id="kirabar" style="width:${isi / murid.length * 100}%"></i></div></div></section>
   <div class="baris antara"><div class="pil"><button data-a="tapis" data-v="semua" aria-pressed="${st.tapis === 'semua'}">${L('Semua', 'All')}</button><button data-a="tapis" data-v="belum" aria-pressed="${st.tapis === 'belum'}">${L('Belum (', 'Not yet (')}<span id="belum">${belum}</span>)</button></div>
-    <button class="btn utama" data-a="isiBanyak">${L('Isi banyak SP', 'Fill several SP')}</button></div>
+    <a class="btn" href="#/cetak">${ik('cetak')} ${L('Cetak', 'Print')}</a><button class="btn utama" data-a="isiBanyak">${L('Isi banyak SP', 'Fill several SP')}</button></div>
   <section class="kad senarai" id="senarai">${papar.map(m => barisMurid(m, sp, murid.indexOf(m) + 1)).join('') || ('<p style="padding:20px">' + L('Semua murid sudah direkod untuk SP ini.', 'Every pupil is recorded for this SP.') + '</p>')}</section>`;
 }
 const tarikhLain = (murid, sp, tk) => murid.map(m => ambil('tp', tpId(m.id, sp.id))).filter(r => r && r.nilai !== '' && r.tarikh !== tk);
@@ -272,6 +281,10 @@ function ringkasUjian(a) {
   const u = statUjian(a, 'UPSA'), w = statUjian(a, 'UASA'), H = had(), julat = i => i === 5 ? `0–${H[4] - 1}` : `${H[i]}–${i ? H[i - 1] - 1 : 100}`, b = u.avg != null && w.avg != null ? w.avg - u.avg : null;
   return `<section class="kad"><h2${L('>Ujian<', '>Tests<')}/h2><div class="jad"><table><thead><tr><th>${L('Gred<', 'Grade<')}/th><th class="n">UPSA</th><th class="n">UASA</th></tr></thead><tbody>${[...'ABCDEF'].map((g, i) => `<tr><td><span class="gred g${g}">${g}</span> <span class="pudar">${julat(i)}</span></td><td class="n">${u.g[g]}</td><td class="n">${w.g[g]}</td></tr>`).join('')}<tr><td>${L('Tidak hadir', 'Absent')}</td><td class="n">${u.th}</td><td class="n">${w.th}</td></tr><tr><td><strong>${L('Purata', 'Average')}</strong></td><td class="n"><strong>${u.avg?.toFixed(1) ?? '–'}</strong></td><td class="n"><strong>${w.avg?.toFixed(1) ?? '–'}</strong></td></tr></tbody></table></div>${b == null ? '' : `<p style="margin-top:10px">${L('Purata', 'Average')} ${b >= 0 ? L('naik', 'rose by') : L('turun', 'fell by')} <strong>${Math.abs(b).toFixed(1)}</strong> ${L('markah dari UPSA ke UASA.', 'marks from UPSA to UASA.')}</p>`}</section>`;
 }
+function ringkasKem(sps, murid) {
+  const k = ikutKem(sps); if (k.length < 2) return '';
+  return `<section class="kad"><h2>${L('Purata mengikut kemahiran', 'Average by skill')}</h2>${k.map(k => { const p = murid.map(m => purata(m.id, k.sp).avg).filter(x => x != null), a = p.length ? p.reduce((x, y) => x + y, 0) / p.length : null, r = p.filter(x => x < 2.5).length; return `<div class="butir"><span class="tumbuh">${h(k.tajuk)}${r ? `<br><span class="pudar">${satu(`${r}${L(' murid', ' pupils')}`)} ${L('perlu bimbingan', 'need support')}</span>` : ''}</span><strong>${a == null ? '–' : a.toFixed(1)}</strong>${lencana(cadang(a))}</div>`; }).join('')}</section>`;
+}
 function sRingkasan() {
   const a = ajarKini(); if (!a) return `<h1>${L('Ringkasan', 'Summary')}</h1>${tiadaAjar()}`;
   const sps = spAjar(a), murid = muridAjar(a), kira = Object.fromEntries([1, 2, 3, 4, 5, 6, 'TD'].map(k => [k, 0]));
@@ -279,11 +292,12 @@ function sRingkasan() {
   const jum = Object.values(kira).reduce((x, y) => x + y, 0), maks = Math.max(1, ...Object.values(kira));
   const bantu = murid.map(m => ({ m, ...purata(m.id, sps) })).filter(x => x.avg != null && x.avg < 2.5).sort((x, y) => x.avg - y.avg);
   return `<h1>${L('Ringkasan', 'Summary')}</h1><section class="kad borang">${medan(L('Kelas dan subjek', 'Class and subject'), `<select data-c="ajar">${pilihanAjar(senaraiAjar(), a.id)}</select>`)}
-    <div class="baris antara"><span><span class="angka">${jum}</span> ${L('daripada', 'of')} ${murid.length * sps.length} ${L('TP direkod', 'TP recorded')}</span><button class="btn" data-a="csv" ${murid.length ? '' : 'disabled'}>${L('Muat turun untuk Excel', 'Download for Excel')}</button></div></section>
+    <div class="baris antara"><span><span class="angka">${jum}</span> ${L('daripada', 'of')} ${murid.length * sps.length} ${L('TP direkod', 'TP recorded')}</span><a class="btn" href="#/cetak">${ik('cetak')} ${L('Cetak borang', 'Print forms')}</a><button class="btn" data-a="csv" ${murid.length ? '' : 'disabled'}>${L('Muat turun untuk Excel', 'Download for Excel')}</button></div></section>
   <section class="pentas padat"><div class="kata"><h2>${L('Taburan TP', 'TP distribution')}</h2><p class="huraian">${h(a.kelas.nama)} · ${h(a.subjek.nama)}. TD: ${kira.TD}</p></div>${tangga([1, 2, 3, 4, 5, 6].map(n => kira[n]), L('Taburan TP', 'TP distribution'))}</section>
   ${ringkasUjian(a)}
   <section class="kad"><h2>${L('Perlu bimbingan (purata bawah 2.5)', 'Needs support (average below 2.5)')}</h2>${bantu.map(x => `<div class="butir"><span class="tumbuh">${namaIkon(x.m)}</span><span class="pudar"${L('>purata ', '>average ')}${x.avg.toFixed(1)}</span>${lencana(cadang(x.avg))}</div>`).join('') || ('<p class="pudar">' + L('Tiada murid setakat ini.', 'No pupils so far.') + '</p>')}</section>
-  <section class="kad"><h2>${L('Liputan setiap SP', 'Coverage of each SP')}</h2>${sps.map(s => { const n = murid.filter(m => tpNilai(m.id, s.id) !== '').length; return `<div class="butir"><span class="kod">${h(s.kod)}</span><span class="tumbuh">${h(s.teks)}</span><span class="pudar" style="white-space:nowrap">${n}/${murid.length}</span></div>`; }).join('') || ('<p class="pudar">' + L('Belum ada SP.', 'No SP yet.') + '</p>')}</section>`;
+  ${ringkasKem(sps, murid)}
+  <section class="kad"><h2>${L('Liputan setiap SP', 'Coverage of each SP')}</h2>${ikutKem(sps).map(k => `<h3 class="kemkepala">${h(k.tajuk)}</h3>` + k.sp.map(s => { const n = murid.filter(m => tpNilai(m.id, s.id) !== '').length; return `<div class="butir"><span class="kod">${h(s.kod)}</span><span class="tumbuh">${h(s.teks)}</span><span class="pudar" style="white-space:nowrap">${n}/${murid.length}</span></div>`; }).join('')).join('') || ('<p class="pudar">' + L('Belum ada SP.', 'No SP yet.') + '</p>')}</section>`;
 }
 
 const SEBAB = [[1, 'Rajin berusaha'], [1, 'Membantu rakan'], [1, 'Aktif di kelas'], [1, 'Siap tugasan'], [1, 'Berdisiplin'], [-1, 'Tidak siap tugasan'], [-1, 'Mengganggu kelas'], [-1, 'Lewat masuk kelas']];
@@ -331,8 +345,8 @@ function sSp() {
     <div class="baris"><button class="btn utama" data-a="dskp">${L('Muat naik DSKP', 'Upload DSKP')} (PDF)</button><button class="btn" data-a="dskpTeks">${L('Tampal teks', 'Paste text')}</button><button class="btn" data-a="subjekEdit">${L('Tambah subjek tanpa PDF', 'Add a subject without a PDF')}</button></div><input type="file" id="fail" accept="application/pdf,.pdf" multiple hidden></section>
   ${s ? `<section class="kad borang"><div class="dua">${medan(L('Subjek', 'Subject'), `<select data-c="subjek">${pilih(sub.map(x => [x.id, x.nama]), s.id)}</select>`)}${medan(L('Tahun', 'Year'), `<select data-c="tahun">${pilih([1, 2, 3, 4, 5, 6].map(n => [n, L('Tahun ', 'Year ') + n]), th)}</select>`)}</div>
     <div><strong>${h(s.nama)} ${L('diajar di kelas (sesi', 'is taught in these classes (session')} ${sesi()})</strong>${ks.length ? `<div class="baris" style="gap:4px 20px">${ks.map(k => `<label class="barisk"><input type="checkbox" data-c="ajarTanda" data-k="${k.id}" data-s="${s.id}" ${aj.has(`${k.id}.${s.id}`) ? 'checked' : ''}>${h(k.nama)}</label>`).join('')}</div>` : ('<p class="pudar">' + L('Belum ada kelas.', 'No classes yet.') + '</p>')}</div>
-    <div class="baris"><button class="btn" data-a="spEdit">${L('Tambah satu SP', 'Add one SP')}</button><button class="btn" data-a="subjekEdit" data-id="${s.id}">${L('Sunting subjek', 'Edit subject')}</button></div></section>
-  <section class="kad"><div class="baris antara"><h2>${sps.length} SP · ${h(s.nama)} ${L('Tahun ', 'Year ')}${th}</h2>${sps.length ? ('<button class="btn kosong bahaya" data-a="spKosong">' + L('Padam semua SP ini', 'Delete all these SP') + '</button>') : ''}</div>${sps.map(x => `<div class="butir"><span class="kod">${h(x.kod)}</span><span class="tumbuh">${h(x.teks)}</span><button class="btn kosong" data-a="spEdit" data-id="${x.id}">${L('Sunting', 'Edit')}</button></div>`).join('') || ('<p class="pudar" style="margin-top:8px">' + L('Belum ada SP untuk tahun ini.', 'No SP for this year yet.') + '</p>')}</section>` : ''}`;
+    <div class="baris"><button class="btn" data-a="spEdit">${L('Tambah satu SP', 'Add one SP')}</button>${sps.length ? `<button class="btn" data-a="kemEdit">${L('Nama kemahiran', 'Skill names')}</button>` : ''}<button class="btn" data-a="subjekEdit" data-id="${s.id}">${L('Sunting subjek', 'Edit subject')}</button></div></section>
+  <section class="kad"><div class="baris antara"><h2>${sps.length} SP · ${h(s.nama)} ${L('Tahun ', 'Year ')}${th}</h2>${sps.length ? ('<button class="btn kosong bahaya" data-a="spKosong">' + L('Padam semua SP ini', 'Delete all these SP') + '</button>') : ''}</div>${ikutKem(sps).map(k => `<h3 class="kemkepala">${h(k.tajuk)}</h3>` + k.sp.map(x => `<div class="butir"><span class="kod">${h(x.kod)}</span><span class="tumbuh">${h(x.teks)}</span><button class="btn kosong" data-a="spEdit" data-id="${x.id}">${L('Sunting', 'Edit')}</button></div>`).join('')).join('') || ('<p class="pudar" style="margin-top:8px">' + L('Belum ada SP untuk tahun ini.', 'No SP for this year yet.') + '</p>')}</section>` : ''}`;
 }
 
 function sTetapan() {
@@ -349,15 +363,40 @@ function sTetapan() {
 }
 const sLagi = () => `<h1>${L('Lagi', 'More')}</h1><div class="grid">${NAV.filter(n => n[3]).map(([p, t, i]) => `<a class="kad petak" href="#/${p}">${ik(i)}<strong>${t}</strong></a>`).join('')}</div>`;
 
-const buatNav = () => [['utama', L('Utama', 'Home'), 'utama'], ['rekod', L('Rekod', 'Records'), 'rekod'], ['token', L('Token', 'Tokens'), 'token'], ['cadangan', L('Cadangan', 'Suggestions'), 'cadangan'], ['ringkasan', L('Ringkasan', 'Summary'), 'ringkasan', 1], ['kelas', L('Kelas dan murid', 'Classes and pupils'), 'kelas', 1], ['sp', L('Subjek dan SP', 'Subjects and SP'), 'sp', 1], ['tetapan', L('Tetapan', 'Settings'), 'tetapan', 1]];
+const CTK = st.cetak = { isi: 'isi', baris: 'auto', tp: true, rg: true, ul: true, sp: false };
+const tandaC = (k, t) => `<label class="barisk"><input type="checkbox" data-c="ctk" data-k="${k}" ${CTK[k] ? 'checked' : ''}>${t}</label>`;
+function sCetak() {
+  const a = ajarKini(); if (!a) return `<h1>${L('Cetak borang', 'Print forms')}</h1>${tiadaAjar()}`;
+  if (!muridAjar(a).length || !spAjar(a).length) return `<h1>${L('Cetak borang', 'Print forms')}</h1><section class="kad borang">${medan(L('Kelas dan subjek', 'Class and subject'), `<select data-c="ajar">${pilihanAjar(senaraiAjar(), a.id)}</select>`)}<p>${L('Kelas ini perlukan murid dan SP sebelum borang boleh dicetak.', 'This class needs pupils and SP before forms can be printed.')}</p></section>`;
+  const id = k => ambil('tetapan', k)?.nilai || '';
+  return `<section class="kad borang tanpacetak"><div class="baris antara"><h1>${L('Cetak borang', 'Print forms')}</h1><button class="btn utama" data-a="cetak">${ik('cetak')} ${L('Cetak', 'Print')} <span id="bilms"></span></button></div>
+    <div class="tigakol">${medan(L('Kelas dan subjek', 'Class and subject'), `<select data-c="ajar">${pilihanAjar(senaraiAjar(), a.id)}</select>`)}${medan(L('Borang', 'Form'), `<select data-c="ctk" data-k="isi">${pilih([['isi', L('Berisi data EZ-PBD', 'Filled from EZ-PBD')], ['kosong', L('Kosong, untuk ditulis', 'Blank, to write on')], ['dua', L('Kedua-duanya', 'Both')]], CTK.isi)}</select>`)}${medan(L('Baris murid', 'Pupil rows'), `<select data-c="ctk" data-k="baris">${pilih([['auto', L('Automatik', 'Automatic')], ['besar', L('Besar, lebih halaman', 'Large, more pages')], ['padat', L('Padat, satu halaman', 'Compact, one page')]], CTK.baris)}</select>`)}</div>
+    <div class="baris" style="gap:2px 20px">${tandaC('tp', L('Rekod TP', 'TP record'))}${tandaC('rg', L('Ringkasan', 'Summary'))}${tandaC('ul', L('Lampiran ulasan', 'Comment list'))}${tandaC('sp', L('Senarai SP', 'List of SP'))}</div>
+    <div class="dua">${medan(L('Nama sekolah (pilihan)', 'School name (optional)'), `<input data-c="identiti" data-k="sekolah" maxlength="80" value="${h(id('sekolah'))}">`)}${medan(L('Nama guru (pilihan)', 'Teacher name (optional)'), `<input data-c="identiti" data-k="guru" maxlength="80" value="${h(id('guru'))}">`)}</div>
+    <p class="pudar">${L('Dalam tetingkap cetak, pilih A4, landskap dan skala 100%.', 'In the print window, choose A4, landscape and 100% scale.')}</p></section><div id="cetakan"></div>`;
+}
+function paparCetak() {
+  const e = $('#cetakan'); if (!e) return;
+  const a = ajarKini(), sps = spAjar(a), murid = muridAjar(a), pendek = t => { const [y, m, d] = String(t).split('-').map(Number); return y ? `${d}/${m}/${String(y).slice(2)}` : ''; }, tkh = new Map();
+  for (const s of sps) { const n = {}; for (const m of murid) { const r = ambil('tp', tpId(m.id, s.id)); if (r && r.nilai !== '' && r.tarikh) n[r.tarikh] = (n[r.tarikh] || 0) + 1; } const l = Object.entries(n).sort((x, y) => y[1] - x[1]); tkh.set(s.id, { t: l.length ? pendek(l[0][0]) : '', beza: l.length > 1 }); }
+  e.style.setProperty('--zum', 1); // ukur pada saiz sebenar
+  const n = pasangBorang(e, { kelas: a.kelas.nama, subjek: a.subjek.nama, sesi: sesi(), sekolah: ambil('tetapan', 'sekolah')?.nilai, guru: ambil('tetapan', 'guru')?.nilai, hariIni: tarikhMs(hariIni()), jumSp: sps.length, kump: ikutKem(sps), murid: murid.map(m => ({ id: m.id, nama: m.nama, j: teksJantina(m.jantina) })),
+    tp: (m, s) => tpNilai(m.id, s.id), tarikh: s => tkh.get(s.id), purata: (m, sp = sps) => purata(m.id, sp).avg, markah: (m, j) => markah(m.id, a.subjekId, j), gred,
+    akhir: m => { const v = ambil('tahunan', `${m.id}.${a.subjekId}`)?.nilai; return v ? { v, sah: true } : { v: cadang(purata(m.id, sps).avg) || '', sah: false }; },
+    ulasan: m => sps.map(s => ({ kod: s.kod, teks: ambil('tp', tpId(m.id, s.id))?.catatan })).filter(u => u.teks) }, CTK);
+  $('#bilms').textContent = n ? `(${n} ${n === 1 ? L('halaman', 'page') : L('halaman', 'pages')})` : ''; $('[data-a=cetak]').disabled = !n; zumCetak();
+}
+const zumCetak = () => { const e = $('#cetakan'); if (e) e.style.setProperty('--zum', Math.min(1, e.clientWidth / 1123)); };
+addEventListener('resize', zumCetak);
+const buatNav = () => [['utama', L('Utama', 'Home'), 'utama'], ['rekod', L('Rekod', 'Records'), 'rekod'], ['token', L('Token', 'Tokens'), 'token'], ['cadangan', L('Cadangan', 'Suggestions'), 'cadangan'], ['ringkasan', L('Ringkasan', 'Summary'), 'ringkasan', 1], ['cetak', L('Cetak borang', 'Print forms'), 'cetak', 1], ['kelas', L('Kelas dan murid', 'Classes and pupils'), 'kelas', 1], ['sp', L('Subjek dan SP', 'Subjects and SP'), 'sp', 1], ['tetapan', L('Tetapan', 'Settings'), 'tetapan', 1]];
 let NAV = buatNav();
-const SKRIN = { utama: sUtama, rekod: sRekod, token: sToken, cadangan: sCadangan, ringkasan: sRingkasan, kelas: sKelas, sp: sSp, tetapan: sTetapan, lagi: sLagi };
+const SKRIN = { utama: sUtama, rekod: sRekod, token: sToken, cadangan: sCadangan, ringkasan: sRingkasan, cetak: sCetak, kelas: sKelas, sp: sSp, tetapan: sTetapan, lagi: sLagi };
 const laluan = () => { const [, p, id] = location.hash.split('/'); return [SKRIN[p] ? p : 'utama', id]; };
 function lukis() {
   const [p, id] = laluan(); document.documentElement.lang = L('ms', 'en'); $('#nav').setAttribute('aria-label', L('Menu utama', 'Main menu'));
   $('#nav').innerHTML = `<div class="jenama"><b>EZ</b>PBD</div>` + NAV.map(([k, t, i, l]) => `<a class="${l ? 'lp' : ''}" href="#/${k}" ${k === p ? 'aria-current="page"' : ''}>${ik(i)}<span>${t}</span></a>`).join('')
     + `<a class="hp" href="#/lagi" ${p === 'lagi' || NAV.find(n => n[0] === p)?.[3] ? 'aria-current="page"' : ''}>${ik('lagi')}<span>${L('Lagi', 'More')}</span></a>`;
-  main.innerHTML = SKRIN[p](id); satuPapar(main); lukisAtas();
+  main.innerHTML = SKRIN[p](id); satuPapar(main); if (p === 'cetak') paparCetak(); lukisAtas();
   document.title = (NAV.find(n => n[0] === p)?.[1] || L('Lagi', 'More')) + ' | EZ-PBD';
 }
 addEventListener('hashchange', () => { st.baruIsi = null; st.pilihM.clear(); lukis(); scrollTo(0, 0); main.focus({ preventScroll: true }); });
@@ -384,7 +423,7 @@ async function semakBahagian(b, nama, tahun, fail, label) {
   const f = await dialog(`<div><h2>${L('Semak SP', 'Check SP')}</h2><p class="pudar">${h([fail, label].filter(Boolean).join(' · '))}</p></div>
     <div class="dua">${medan(L('Subjek (taip nama baharu untuk menambahnya)', 'Subject (type a new name to add it)'), `<input name="subjek" required value="${h(nama)}" list="dsub"><datalist id="dsub">${senarai('subjek').map(s => `<option>${h(s.nama)}</option>`).join('')}</datalist>`)}${medan(L('Tahun', 'Year'), `<select name="tahun">${pilih([1, 2, 3, 4, 5, 6].map(n => [n, L('Tahun ', 'Year ') + n]), tahun)}</select>`)}</div>
     <div id="cara"></div><div class="baris antara"><strong id="bilsp"></strong><span class="baris"><button type="button" class="btn kosong" id="semuaSp">${L('Pilih semua', 'Select all')}</button><button type="button" class="btn kosong" id="tiadaSp">${L('Kosongkan', 'Clear')}</button></span></div>
-    <div>${b.sp.map((x, i) => `<div class="semak"><input type="checkbox" name="p" value="${i}" ${x.tiada ? '' : 'checked'} aria-label="${L('Ambil SP', 'Include SP')} ${h(x.kod)}"><b>${h(x.kod)}</b><div><textarea name="t${i}" rows="1" aria-label="${L('Teks SP', 'Text of SP')} ${h(x.kod)}">${h(x.teks)}</textarea><span class="pudar" data-i="${i}"></span></div></div>`).join('')}</div>`, {
+    <div>${b.sp.map((x, i) => `${i && noKem(b.sp[i - 1].kod) === noKem(x.kod) ? '' : `<div class="kemkepala">${noKem(x.kod)}.0 ${h(x.bidang)}</div>`}<div class="semak"><input type="checkbox" name="p" value="${i}" ${x.tiada ? '' : 'checked'} aria-label="${L('Ambil SP', 'Include SP')} ${h(x.kod)}"><b>${h(x.kod)}</b><div><textarea name="t${i}" rows="1" aria-label="${L('Teks SP', 'Text of SP')} ${h(x.kod)}">${h(x.teks)}</textarea><span class="pudar" data-i="${i}"></span></div></div>`).join('')}</div>`, {
     ok: L('Simpan SP', 'Save SP'), lebar: true, sedia: d => {
       const kira = () => { const n = $$('[name=p]:checked', d).length; $('#bilsp', d).textContent = `${n} ${L('daripada', 'of')} ${b.sp.length} ${L('SP dipilih', 'SP selected')}`; $('button[value=ok]', d).disabled = !n; };
       const banding = () => {
@@ -412,7 +451,7 @@ async function semakBahagian(b, nama, tahun, fail, label) {
     const kod = new Set(pilihan.map(p => p.x.kod)), guna = new Set(senarai('tp', t => t.nilai !== '' || t.catatan).map(t => t.spId));
     padam('sp', [...ada.values()].filter(l => !kod.has(l.kod) && !guna.has(l.id)).map(l => l.id));
   }
-  simpan('sp', pilihan.map(({ x, teks }) => ({ ...(baharu ? { mula: sesi() } : { id: ada.get(x.kod)?.id }), subjekId: s.id, tahun: th, kod: x.kod, teks })));
+  simpan('sp', pilihan.map(({ x, teks }) => ({ ...(baharu ? { mula: sesi() } : { id: ada.get(x.kod)?.id }), subjekId: s.id, tahun: th, kod: x.kod, teks, bidang: x.bidang || ada.get(x.kod)?.bidang || '' })));
   st.subjek = s.id; st.tahun = th; return pilihan.length;
 }
 async function bacaFail(file) {
@@ -502,14 +541,14 @@ const TINDAKAN = {
   // Isi banyak SP: satu TP keseluruhan bagi setiap murid, kemudian sama atau rawak bagi semua SP yang dipilih.
   async isiBanyak() {
     const a = ajarKini(), sps = spAjar(a), murid = muridAjar(a), TP = [1, 2, 3, 4, 5, 6, 'TD'], tk = tarikhTp();
-    const kump = Map.groupBy ? Map.groupBy(sps, s => s.kod.split('.')[0]) : sps.reduce((m, s) => { const k = s.kod.split('.')[0]; return m.set(k, [...(m.get(k) || []), s]); }, new Map());
+    const kump = ikutKem(sps);
     const pilTp = (nama, label, kini) => `<div class="tps" role="radiogroup" aria-label="${h(label)}">${TP.map(n => `<label class="tp v${n}" ${n === 'TD' ? `title="${L('Tidak ditaksir', 'Not assessed')}"` : ''}><input type="radio" name="${nama}" value="${n}" ${String(kini) === String(n) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
     let pra = { sp: new Set([st.sp[a.id]]), tp: {}, cara: 'rawak', ganti: false };
     for (;;) {
       const sel = (m, s, ganti) => ganti || tpNilai(m, s) === '';
       const f = await dialog(`<div><h2>${L('Isi banyak SP', 'Fill several SP')}</h2><p class="pudar">${h(a.kelas.nama)} · ${h(a.subjek.nama)}. ${L('Tarikh:', 'Date:')} <strong>${tarikhMs(tk)}</strong></p></div>
-        <fieldset><legend>${L('1. Pilih SP', '1. Choose SP')}</legend><div class="pil"><button type="button" id="spSemua">${L('Pilih semua', 'Select all')}</button><button type="button" id="spTiada">${L('Kosongkan', 'Clear')}</button>${kump.size > 1 ? [...kump].map(([k, l]) => `<button type="button" data-k="${h(k)}">${h(k)}.0 (${l.length})</button>`).join('') : ''}</div>
-          <div class="spsenarai">${sps.map(s => `<label class="semak"><input type="checkbox" name="s" value="${s.id}" data-k="${h(s.kod.split('.')[0])}" ${pra.sp.has(s.id) ? 'checked' : ''}><b>${h(s.kod)}</b><span>${h(s.teks)} <span class="pudar">(${murid.filter(m => tpNilai(m.id, s.id) === '').length}${L(' kosong)', ' blank)')}</span></span></label>`).join('')}</div></fieldset>
+        <fieldset><legend>${L('1. Pilih SP', '1. Choose SP')}</legend><div class="pil"><button type="button" id="spSemua">${L('Pilih semua', 'Select all')}</button><button type="button" id="spTiada">${L('Kosongkan', 'Clear')}</button>${kump.length > 1 ? kump.map(k => `<button type="button" data-k="${h(k.no)}">${h(k.tajuk)} (${k.sp.length})</button>`).join('') : ''}</div>
+          <div class="spsenarai">${kump.map(k => `<div class="kemkepala">${h(k.tajuk)}</div>` + k.sp.map(s => `<label class="semak"><input type="checkbox" name="s" value="${s.id}" data-k="${h(s.kod.split('.')[0])}" ${pra.sp.has(s.id) ? 'checked' : ''}><b>${h(s.kod)}</b><span>${h(s.teks)} <span class="pudar">(${murid.filter(m => tpNilai(m.id, s.id) === '').length}${L(' kosong)', ' blank)')}</span></span></label>`).join('')).join('')}</div></fieldset>
         <fieldset><legend>${L('2. Cara isi', '2. How to fill')}</legend>
           <label class="barisk"><input type="radio" name="cara" value="rawak" ${pra.cara === 'rawak' ? 'checked' : ''}><span><strong>${L('Agih rawak', 'Spread randomly')}</strong><br><span class="pudar">${L('TP setiap SP berbeza sedikit, tetapi puratanya sama dengan TP keseluruhan. Cikgu semak sebelum simpan.', 'TP vary slightly between SP, but average to the overall TP. You check them before saving.')}</span></span></label>
           <label class="barisk"><input type="radio" name="cara" value="sama" ${pra.cara === 'sama' ? 'checked' : ''}><span><strong>${L('Sama untuk semua SP', 'Same for every SP')}</strong></span></label>
@@ -526,13 +565,13 @@ const TINDAKAN = {
         } });
       if (!f) return;
       pra = { sp: new Set(f.getAll('s')), tp: Object.fromEntries(murid.map(m => [m.id, f.get('m' + m.id)]).filter(x => x[1])), cara: f.get('cara'), ganti: f.has('ganti') };
-      const pilihSp = sps.filter(s => pra.sp.has(s.id)), ms = murid.filter(m => pra.tp[m.id]), isi = new Map();
-      const jana = () => { isi.clear(); for (const m of ms) { const t = pra.tp[m.id], sasar = pilihSp.filter(s => sel(m.id, s.id, pra.ganti)), v = t === 'TD' ? sasar.map(() => 'TD') : pra.cara === 'sama' ? sasar.map(() => Number(t)) : agihTp(Number(t), sasar.length); sasar.forEach((s, i) => isi.set(tpId(m.id, s.id), v[i])); } };
+      const spPilih = sps.filter(s => pra.sp.has(s.id)), ms = murid.filter(m => pra.tp[m.id]), isi = new Map();
+      const jana = () => { isi.clear(); for (const m of ms) { const t = pra.tp[m.id], sasar = spPilih.filter(s => sel(m.id, s.id, pra.ganti)), v = t === 'TD' ? sasar.map(() => 'TD') : pra.cara === 'sama' ? sasar.map(() => Number(t)) : agihTp(Number(t), sasar.length); sasar.forEach((s, i) => isi.set(tpId(m.id, s.id), v[i])); } };
       jana();
       if (pra.cara === 'rawak') {
         // Purata dikira daripada semua SP, termasuk TP lama, kerana itulah yang menentukan cadangan TP akhir.
         const pur = m => { const v = sps.map(s => isi.get(tpId(m.id, s.id)) ?? tpNilai(m.id, s.id)).filter(x => x !== '' && x !== 'TD').map(Number), p = v.length ? v.reduce((x, y) => x + y, 0) / v.length : null, beza = pra.tp[m.id] !== 'TD' && cadang(p) !== Number(pra.tp[m.id]); return `${lencana(cadang(p))}${p == null ? '' : ` ${p.toFixed(1)}`}${beza ? `<small>${L('sasaran', 'target')} TP${h(pra.tp[m.id])}</small>` : ''}`; };
-        const jadual = () => `<table><thead><tr><th>${L('Murid', 'Pupil')}</th><th>${L('Purata', 'Average')}</th>${pilihSp.map(s => `<th title="${h(s.teks)}">${h(s.kod)}</th>`).join('')}</tr></thead><tbody>${ms.map(m => `<tr data-m="${m.id}"><th scope="row">${namaIkon(m)}</th><td class="pur">${pur(m)}</td>${pilihSp.map(s => { const id = tpId(m.id, s.id), v = isi.get(id); return v == null ? `<td><span class="lama" title="${L('Sudah direkod', 'Already recorded')}">${h(tpNilai(m.id, s.id))}</span></td>` : `<td><button type="button" class="tp v${v}" aria-pressed="true" data-id="${id}" aria-label="SP ${h(s.kod)}, TP ${v}">${v}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+        const jadual = () => `<table><thead><tr><th></th><th></th>${ikutKem(spPilih).map(k => `<th class="kemth" colspan="${k.sp.length}">${h(k.sp.length > 1 ? k.tajuk : k.no + '.0')}</th>`).join('')}</tr><tr><th>${L('Murid', 'Pupil')}</th><th>${L('Purata', 'Average')}</th>${spPilih.map(s => `<th title="${h(s.teks)}">${h(s.kod)}</th>`).join('')}</tr></thead><tbody>${ms.map(m => `<tr data-m="${m.id}"><th scope="row">${namaIkon(m)}</th><td class="pur">${pur(m)}</td>${spPilih.map(s => { const id = tpId(m.id, s.id), v = isi.get(id); return v == null ? `<td><span class="lama" title="${L('Sudah direkod', 'Already recorded')}">${h(tpNilai(m.id, s.id))}</span></td>` : `<td><button type="button" class="tp v${v}" aria-pressed="true" data-id="${id}" aria-label="SP ${h(s.kod)}, TP ${v}">${v}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
         const g = await dialog(`<div class="baris antara"><h2>${L('Semak agihan', 'Check the spread')}</h2><button type="button" class="btn" id="acak">${L('Rawak semula', 'Shuffle again')}</button></div><p class="pudar">${L('Ini anggaran daripada TP keseluruhan, bukan hasil taksiran setiap SP. Tekan mana-mana TP untuk mengubahnya supaya sepadan dengan pencapaian murid. TP kelabu sudah direkod dan tidak berubah.', 'These are estimates from the overall TP, not assessed results for each SP. Tap any TP to change it to match what the pupil can do. Grey TP are already recorded and will not change.')}</p><div class="jad agih">${jadual()}</div><div><button class="btn kosong" value="kembali" formnovalidate>${ik('kiri')} ${L('Kembali', 'Back')}</button></div>`, { ok: `${L('Simpan', 'Save')} ${isi.size} TP`, lebar: true, sedia: d => {
           $('#acak', d).onclick = () => { jana(); $('.agih', d).innerHTML = jadual(); };
           $('.agih', d).onclick = e => { const b = e.target.closest('.tp'); if (!b) return; const id = b.dataset.id, v = TP[(TP.findIndex(x => x === isi.get(id)) + 1) % TP.length]; isi.set(id, v); b.className = 'tp v' + v; b.textContent = v; b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/TP \w+$/, 'TP ' + v)); const tr = b.closest('tr'); $('.pur', tr).innerHTML = pur(ambil('murid', tr.dataset.m)); };
@@ -540,7 +579,7 @@ const TINDAKAN = {
         if (dlg.returnValue === 'kembali') continue; if (!g) return;
       }
       const lama = [...isi.keys()].map(id => ({ id, nilai: ambil('tp', id)?.nilai ?? '', tarikh: ambil('tp', id)?.tarikh ?? '' }));
-      simpan('tp', ms.flatMap(m => pilihSp.filter(s => isi.has(tpId(m.id, s.id))).map(s => { const id = tpId(m.id, s.id); return { id, muridId: m.id, spId: s.id, nilai: isi.get(id), tarikh: tk, catatan: ambil('tp', id)?.catatan || '' }; })));
+      simpan('tp', ms.flatMap(m => spPilih.filter(s => isi.has(tpId(m.id, s.id))).map(s => { const id = tpId(m.id, s.id); return { id, muridId: m.id, spId: s.id, nilai: isi.get(id), tarikh: tk, catatan: ambil('tp', id)?.catatan || '' }; })));
       st.baruIsi = null; lukis(); raikan(isi.size, L('TP diisi', 'TP filled')); toast(`${isi.size} ${L('TP diisi.', 'TP filled.')}`, L('Buat asal', 'Undo'), () => { simpan('tp', lama); lukis(); }); return;
     }
   },
@@ -563,6 +602,7 @@ const TINDAKAN = {
     st.tok.clear(); st.sebab = { 1: '', '-1': '' }; lukis(); raikan(tanda(n), namaTok(n), n < 0);
     toast(`${tanda(n)} ${L('token untuk', n === 1 || n === -1 ? 'token for' : 'tokens for')} ${rows.length}${L(' murid', ' pupils')}.`, L('Buat asal', 'Undo'), () => { padam('token', rows.map(r => r.id)); lukis(); });
   },
+  cetak: () => print(),
   tokPadam(b) { const r = ambil('token', b.dataset.id); padam('token', r.id); lukis(); toast(L('Token dipadam.', 'Token deleted.'), L('Buat asal', 'Undo'), () => { simpan('token', { ...r, d: 0 }); lukis(); }); },
   async kelasEdit(b) {
     const k = b.dataset.id ? ambil('kelas', b.dataset.id) : null;
@@ -635,7 +675,11 @@ const TINDAKAN = {
     if (dlg.returnValue === 'padam') { const n = senarai('tp', t => t.spId === x.id && t.nilai !== '').length; if (await pasti(`${L('Padam ', 'Delete ')}SP ${x.kod}?`, `${n} ${L('TP yang direkod untuk SP ini akan turut dipadam.', 'TP recorded for this SP will also be deleted.')}`)) { padam('sp', x.id); lukis(); } return; }
     if (!f) return; const kod = f.get('kod').trim();
     if (spUntuk(st.subjek, st.tahun).some(y => y.kod === kod && y.id !== x?.id)) return toast(`SP ${kod} ${L('sudah ada.', 'already there.')}`);
-    simpan('sp', { id: x?.id, subjekId: st.subjek, tahun: st.tahun, kod, teks: f.get('teks').trim() }); lukis();
+    simpan('sp', { id: x?.id, subjekId: st.subjek, tahun: st.tahun, kod, teks: f.get('teks').trim(), bidang: spUntuk(st.subjek, st.tahun).find(y => y.id !== x?.id && noKem(y.kod) === noKem(kod))?.bidang || (x && noKem(x.kod) === noKem(kod) ? x.bidang : '') || '' }); lukis();
+  },
+  async kemEdit() {
+    const k = ikutKem(spUntuk(st.subjek, st.tahun)), f = await dialog(`<div><h2>${L('Nama kemahiran', 'Skill names')}</h2><p class="pudar">${L('Diambil daripada DSKP. Ubah jika perlu.', 'Taken from the DSKP. Change them if needed.')}</p></div>${k.map(k => medan(`${k.no}.0`, `<input name="k${k.no}" maxlength="80" value="${h(k.penuh)}">`)).join('')}`);
+    if (!f) return; simpan('sp', k.flatMap(k => { const bidang = f.get('k' + k.no).replace(/\s+/g, ' ').trim(); return k.sp.filter(s => (s.bidang || '') !== bidang).map(s => ({ id: s.id, bidang })); })); lukis();
   },
   async spKosong() { const s = spUntuk(st.subjek, st.tahun), ids = new Set(s.map(x => x.id)), n = senarai('tp', t => ids.has(t.spId) && t.nilai !== '').length; if (await pasti(`${L('Padam ', 'Delete ')}${s.length} SP?`, `${n} ${L('TP yang direkod untuk SP ini akan turut dipadam, termasuk dalam Drive.', 'TP recorded for these SP will also be deleted, including in Drive.')}`)) { padam('sp', [...ids]); lukis(); } },
   dskp: () => $('#fail').click(),
@@ -672,6 +716,8 @@ main.addEventListener('change', async e => {
     try { const j = JSON.parse(await el.files[0].text()); if (j.ezpbd !== 1) throw 0; let n = 0; for (const t in JADUAL) n += gabung(t, j.data[t] || []); if (n) { lokal.set('ubah', Date.now()); jadualSegerak(); } lukis(); toast(`${n} ${L('baris dipulihkan daripada sandaran.', 'rows restored from the backup.')}`); } catch { toast(L('Ini bukan fail sandaran EZ-PBD.', 'This is not an EZ-PBD backup file.')); } return;
   }
   if (!c) return;
+  if (c === 'ctk') { CTK[el.dataset.k] = el.type === 'checkbox' ? el.checked : v; paparCetak(); return; }
+  if (c === 'identiti') { simpan('tetapan', { id: el.dataset.k, nilai: v.trim() }); paparCetak(); return; }
   if (c === 'sebab') { st.sebab[el.dataset.n] = v; return; }
   if (c === 'pilihM') { v === 'semua' ? $$('[data-c=pilihM]').forEach(x => { x.checked = el.checked; if (x.value !== 'semua') st.pilihM[el.checked ? 'add' : 'delete'](x.value); }) : st.pilihM[el.checked ? 'add' : 'delete'](v); $('#tokbar').innerHTML = muridBar(); return; }
   if (c === 'tarikh') { if (v && v > hariIni()) toast(L('Tarikh akan datang tidak boleh dipilih.', 'Future dates cannot be chosen.')); else st.tarikh = v && v !== hariIni() ? v : null; }

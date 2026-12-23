@@ -6,7 +6,7 @@ export const JADUAL = {
   ajar: ['kelasId', 'subjekId'],
   murid: ['kelasId', 'nama', 'jantina', 'keluar', 'asal'],
   kecuali: ['ajarId', 'muridId'],
-  sp: ['subjekId', 'tahun', 'kod', 'teks', 'mula', 'tamat'],
+  sp: ['subjekId', 'tahun', 'kod', 'teks', 'mula', 'tamat', 'bidang'],
   tp: ['muridId', 'spId', 'nilai', 'catatan', 'tarikh'],
   ujian: ['muridId', 'subjekId', 'jenis', 'nilai', 'tarikh'],
   tahunan: ['muridId', 'subjekId', 'nilai'],

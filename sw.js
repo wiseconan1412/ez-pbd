@@ -1,6 +1,6 @@
 // Naikkan nombor versi setiap kali fail aplikasi berubah.
-const V = 'ez-pbd-v13';
-const FAIL = ['./', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/bahasa.js', 'js/agih.js', 'js/store.js', 'js/drive.js', 'js/dskp.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'ez-pbd-v14';
+const FAIL = ['./', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/bahasa.js', 'js/agih.js', 'js/cetak.js', 'js/store.js', 'js/drive.js', 'js/dskp.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FAIL.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('ez-pbd-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

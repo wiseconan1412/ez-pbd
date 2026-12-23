@@ -1,4 +1,5 @@
 // Segerak dengan satu Google Sheets dalam Drive guru. Skop drive.file: hanya fail ciptaan EZ-PBD boleh dicapai.
+import { L } from './bahasa.js';
 import { JADUAL, data, gabung } from './store.js';
 const SKOP = 'https://www.googleapis.com/auth/drive.file';
 const DRV = 'https://www.googleapis.com/drive/v3/files', SHT = 'https://sheets.googleapis.com/v4/spreadsheets';
@@ -12,7 +13,7 @@ const muatGoogle = () => new Promise((ok, no) => {
   if (globalThis.google?.accounts?.oauth2) return ok();
   const s = document.createElement('script');
   s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok;
-  s.onerror = () => { s.remove(); no(Error('Tidak dapat menghubungi Google. Semak internet.')); };
+  s.onerror = () => { s.remove(); no(Error(L('Tidak dapat menghubungi Google. Semak internet.', 'Cannot reach Google. Check your internet.'))); };
   document.head.append(s);
 });
 export const sediaGoogle = () => muatGoogle().catch(() => {});
@@ -20,12 +21,12 @@ export async function sambung(clientId) {
   await muatGoogle();
   const r = await new Promise((ok, no) => google.accounts.oauth2.initTokenClient({
     client_id: clientId, scope: SKOP, callback: ok,
-    error_callback: e => no(Error(e.type === 'popup_closed' ? 'Tetingkap Google ditutup sebelum selesai.'
-      : e.type === 'popup_failed_to_open' ? 'Pelayar menyekat tetingkap Google. Benarkan pop-up dan cuba lagi.' : 'Google: ' + e.type)),
+    error_callback: e => no(Error(e.type === 'popup_closed' ? L('Tetingkap Google ditutup sebelum selesai.', 'The Google window was closed before finishing.')
+      : e.type === 'popup_failed_to_open' ? L('Pelayar menyekat tetingkap Google. Benarkan pop-up dan cuba lagi.', 'The browser blocked the Google window. Allow pop-ups and try again.') : 'Google: ' + e.type)),
   }).requestAccessToken({ prompt: '' }));
   if (r.error) throw Error(r.error === 'access_denied' || /admin/.test(r.error)
-    ? 'Google tidak memberi kebenaran. Jika ini akaun moe-dl, pentadbir mungkin menyekat aplikasi luar.' : r.error_description || r.error);
-  if (!google.accounts.oauth2.hasGrantedAllScopes(r, SKOP)) throw Error('Kebenaran Google Drive tidak ditanda. Sambung semula dan tandakan kotaknya.');
+    ? L('Google tidak memberi kebenaran. Jika ini akaun moe-dl, pentadbir mungkin menyekat aplikasi luar.', 'Google did not give permission. If this is a moe-dl account, the administrator may be blocking outside apps.') : r.error_description || r.error);
+  if (!google.accounts.oauth2.hasGrantedAllScopes(r, SKOP)) throw Error(L('Kebenaran Google Drive tidak ditanda. Sambung semula dan tandakan kotaknya.', 'Google Drive permission was not ticked. Connect again and tick the box.'));
   token = { t: r.access_token, tamat: Date.now() + r.expires_in * 1000 };
   try { sesi?.setItem('ez-token', JSON.stringify(token)); } catch { /* abaikan */ }
 }
@@ -35,10 +36,10 @@ export function putus() {
 }
 async function api(url, method = 'GET', body) {
   const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token.t, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
-  if (r.status === 401) { token = null; sesi?.removeItem('ez-token'); throw Error('Sesi Google tamat. Tekan Sambung semula.'); }
+  if (r.status === 401) { token = null; sesi?.removeItem('ez-token'); throw Error(L('Sesi Google tamat. Tekan Sambung semula.', 'The Google session has ended. Tap Connect again.')); }
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    throw Error(`Google Drive (${r.status}): ${e.error?.message || 'ralat tidak diketahui'}`);
+    throw Error(`Google Drive (${r.status}): ${e.error?.message || L('ralat tidak diketahui', 'unknown error')}`);
   }
   return r.json();
 }

@@ -103,3 +103,4 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 24px))
 
 .kapsyen{position:relative;margin-top:10px}.tangga{padding-bottom:62px;height:280px}
 .blok.sifar .dp b{display:none}.jenis button[aria-pressed=true]{transform:translateY(-4px) translateZ(8px)}@media(max-width:820px){.jenis button[aria-pressed=true]{transform:translateY(-3px)}}
+details summary{cursor:pointer;font-weight:600;padding:8px 0}details[open] summary{margin-bottom:6px}

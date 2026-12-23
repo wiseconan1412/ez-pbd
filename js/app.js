@@ -10,6 +10,9 @@ let dlg = $('#dlg');
 const hariIni = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const tarikhMs = s => { const [y, m, d] = String(s).split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 const lokal = { get: k => localStorage.getItem('ez-' + k), set: (k, v) => v == null ? localStorage.removeItem('ez-' + k) : localStorage.setItem('ez-' + k, v) };
+// Client ID ialah pengenal awam aplikasi, bukan kata laluan. Hanya alamat yang didaftarkan di Google boleh menggunakannya.
+const CLIENT = '796365866906-i0kc74f8ffkm8jarenja5muc0j38j7s7.apps.googleusercontent.com';
+const idKlien = () => lokal.get('client') || CLIENT;
 const IK = {
   utama: 'M3 11 12 4l9 7v9H3zM9 20v-6h6v6', rekod: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', token: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.500l-5.400 3 1.200-6L3.300 9.300l6.100-.7z',
   cadangan: 'M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8', ringkasan: 'M4 20V10M10 20V4M16 20v-7M21 20H3', kelas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500',
@@ -71,15 +74,15 @@ let keadaan = '', masaSegerak;
 const belumSegerak = () => Number(lokal.get('ubah') || 0) > Number(lokal.get('segerak') || 0);
 function lukisAtas() {
   const c = contoh() ? ['tunggu', 'Data contoh'] : keadaan === 'jalan' ? ['tunggu', 'Menyegerak…'] : keadaan === 'ralat' ? ['ralat', 'Gagal segerak']
-    : !lokal.get('client') ? ['', 'Drive belum disediakan'] : !drive.bersambung() ? ['tunggu', belumSegerak() ? 'Belum ke Drive · Sambung' : 'Sambung Drive']
+    : !idKlien() ? ['', 'Drive belum disediakan'] : !drive.bersambung() ? ['tunggu', belumSegerak() ? 'Belum ke Drive · Sambung' : 'Sambung Drive']
       : belumSegerak() ? ['tunggu', 'Menunggu segerak'] : ['ok', `Disimpan ke Drive ${lokal.get('segerak') ? pukul(Number(lokal.get('segerak'))) : ''}`];
   $('#atas').innerHTML = `<button class="segerak" data-a="segerak"><span class="titik ${c[0]}"></span>${h(c[1])}</button>`;
 }
 async function jalanSegerak(manual) {
   if (contoh()) return manual && toast('Data contoh tidak dihantar ke Drive. Padam data contoh dalam Tetapan dahulu.');
-  if (!lokal.get('client')) { if (manual) location.hash = '#/tetapan'; return; }
+  if (!idKlien()) { if (manual) location.hash = '#/tetapan'; return; }
   try {
-    if (!drive.bersambung()) { if (!manual) return lukisAtas(); await drive.sambung(lokal.get('client')); }
+    if (!drive.bersambung()) { if (!manual) return lukisAtas(); await drive.sambung(idKlien()); }
     keadaan = 'jalan'; lukisAtas();
     const mula = Date.now(), r = await drive.segerak();
     lokal.set('segerak', mula); lokal.set('fail', r.id); keadaan = '';
@@ -131,7 +134,7 @@ function seterusnya(list) {
 }
 function sUtama() {
   const list = senaraiAjar(), adaS = senarai('subjek').length, adaM = kelasSesi().some(k => muridKelas(k.id).length), adaSp = list.some(a => spAjar(a).length);
-  const langkah = [[adaSp, 'Muat naik DSKP. Subjek dan SP dikesan sendiri', '#/sp', 'DSKP'], [adaM && list.length, 'Tambah kelas, tampal nama murid dan tanda subjeknya', '#/kelas', 'Kelas'], [lokal.get('client'), 'Sambungkan Google Drive', '#/tetapan', 'Drive']];
+  const langkah = [[adaSp, 'Muat naik DSKP. Subjek dan SP dikesan sendiri', '#/sp', 'DSKP'], [adaM && list.length, 'Tambah kelas, tampal nama murid dan tanda subjeknya', '#/kelas', 'Kelas'], [lokal.get('fail'), 'Sambungkan Google Drive', '#/tetapan', 'Drive']];
   const kira = [0, 0, 0, 0, 0, 0]; for (const a of list) for (const m of muridAjar(a)) for (const s of spAjar(a)) { const v = tpNilai(m.id, s.id); if (v !== '' && v !== 'TD') kira[v - 1]++; }
   const x = seterusnya(list), jum = kira.reduce((p, q) => p + q, 0);
   const [tajuk, nota, butang] = x ? [x.baru ? `${x.a.kelas.nama} sedia untuk SP ${x.s.kod}` : `${x.n} murid lagi dan SP ${x.s.kod} lengkap`, `${x.baru ? '' : x.a.kelas.nama + ' · '}${x.a.subjek.nama}. ${x.s.teks}`, `<button class="btn kuning" data-a="sambung" data-id="${x.a.id}" data-s="${x.s.id}">${x.baru ? 'Mula rekod' : 'Sambung rekod'}</button>`]
@@ -320,7 +323,8 @@ function sTetapan() {
   return `<h1>Tetapan</h1>
   ${contoh() ? '<section class="amaran baris antara"><span>EZ-PBD sedang menggunakan <strong>data contoh</strong>. Ia tidak dihantar ke Drive.</span><button class="btn bahaya" data-a="contohPadam">Padam data contoh</button></section>' : ''}
   <section class="kad borang"><h2>Google Drive</h2><p class="pudar">Semua rekod disimpan dalam satu Google Sheets, dalam folder EZ-PBD di Drive cikgu. EZ-PBD tidak boleh melihat fail lain.</p>
-    <form class="borang" data-f="client">${medan('Google Client ID', `<input name="client" value="${h(lokal.get('client'))}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false">`)}<div class="baris"><button class="btn">Simpan ID</button><button type="button" class="btn utama" data-a="segerak">${drive.bersambung() ? 'Segerak sekarang' : 'Sambung dan segerak'}</button>${f ? `<a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f)}">Buka fail</a>` : ''}${drive.bersambung() ? '<button type="button" class="btn kosong" data-a="putus">Putuskan</button>' : ''}</div></form>
+    <div class="baris"><button type="button" class="btn utama" data-a="segerak">${drive.bersambung() ? 'Segerak sekarang' : 'Sambung dan segerak'}</button>${f ? `<a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f)}">Buka fail</a>` : ''}${drive.bersambung() ? '<button type="button" class="btn kosong" data-a="putus">Putuskan</button>' : ''}</div>
+    <details><summary>Google Client ID</summary><form class="borang" data-f="client">${medan('Google Client ID', `<input name="client" value="${h(idKlien())}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false">`)}<div class="baris"><button class="btn">Simpan ID</button></div></form></details>
     <p class="pudar">Ubah rekod dalam EZ-PBD sahaja. Perubahan yang ditaip terus dalam Google Sheets tidak dikesan.</p></section>
   <section class="kad borang"><h2>Sesi persekolahan</h2>${medan('Tahun', `<select data-c="sesi">${pilih([...new Set([sesi(), new Date().getFullYear(), new Date().getFullYear() + 1, ...senarai('kelas').map(k => Number(k.sesi))])].sort().map(y => [y, y]), sesi())}</select>`)}<p class="pudar">Pilih tahun lama untuk melihat semula rekodnya.</p><div><button class="btn utama" data-a="sesiBaharu">Mulakan sesi ${sesi() + 1}</button></div></section>
   <section class="kad borang"><h2>Skala gred ujian</h2><p class="pudar">Markah minimum bagi setiap gred. Di bawah E ialah F. Gred D dikira mencapai tahap minimum.</p><div class="lima">${had().map((x, i) => medan('ABCDE'[i], `<input data-c="gred" inputmode="numeric" value="${x}">`)).join('')}</div></section>
@@ -605,7 +609,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => {
   if (e.target.dataset.f !== 'client') return; e.preventDefault();
   const v = new FormData(e.target).get('client').trim(); if (v && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) return toast('Client ID mesti berakhir dengan .apps.googleusercontent.com');
-  lokal.set('client', v || null); drive.sediaGoogle(); lukis(); toast(v ? 'Client ID disimpan. Tekan Sambung dan segerak.' : 'Client ID dibuang.');
+  lokal.set('client', v && v !== CLIENT ? v : null); drive.sediaGoogle(); lukis(); toast(v ? 'Client ID disimpan. Tekan Sambung dan segerak.' : 'Client ID asal digunakan.');
 });
 main.addEventListener('change', async e => {
   const c = e.target.dataset.c, v = e.target.value, el = e.target;
@@ -654,6 +658,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- Mula ---------- */
 try { await buka(); } catch { toast('Pelayar ini tidak membenarkan simpanan. Elakkan mod persendirian.'); }
-lukis(); if (lokal.get('client')) { drive.sediaGoogle(); jalanSegerak(); }
+lukis(); if (idKlien()) { drive.sediaGoogle(); jalanSegerak(); }
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

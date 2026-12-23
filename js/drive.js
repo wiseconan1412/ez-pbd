@@ -50,7 +50,7 @@ const cari = async jenis => (await api(`${DRV}?${new URLSearchParams({
 export async function akaun() {
   const { user } = await api('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,photoLink)');
   if (!user?.permissionId) throw Error(L('Akaun Google tidak dapat disahkan. Cuba sambung semula.', 'The Google account could not be verified. Try connecting again.'));
-  return { id: user.permissionId, emel: user.emailAddress || '', foto: user.photoLink || '' };
+  return { id: user.permissionId, emel: user.emailAddress || '', foto: (user.photoLink || '').replace(/^(http:)?\/\//, 'https://') };
 }
 export const failData = () => cari('data');
 async function sediaFail() {

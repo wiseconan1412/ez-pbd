@@ -87,7 +87,7 @@ async function jalanSegerak(manual) {
     const mula = Date.now(), r = await drive.segerak();
     lokal.set('segerak', mula); lokal.set('fail', r.id); keadaan = '';
     if (r.masuk && !dlg.open && !main.contains(document.activeElement?.closest('input,textarea'))) lukis();
-    if (manual) toast('Semua rekod sudah disimpan ke Google Drive.');
+    if (manual) { if (!dlg.open && location.hash === '#/tetapan') lukis(); toast('Semua rekod sudah disimpan ke Google Drive.'); }
     if (belumSegerak()) jadualSegerak();
   } catch (e) { keadaan = drive.bersambung() ? 'ralat' : ''; if (manual || keadaan) toast(e.message === 'Failed to fetch' ? 'Tiada internet. Rekod selamat dalam peranti ini.' : e.message); }
   lukisAtas();

@@ -17,22 +17,24 @@ const muatGoogle = () => new Promise((ok, no) => {
   document.head.append(s);
 });
 export const sediaGoogle = () => muatGoogle().catch(() => {});
-export async function sambung(clientId) {
+export async function sambung(clientId, prompt = '') {
   await muatGoogle();
   const r = await new Promise((ok, no) => google.accounts.oauth2.initTokenClient({
     client_id: clientId, scope: SKOP, callback: ok,
     error_callback: e => no(Error(e.type === 'popup_closed' ? L('Tetingkap Google ditutup sebelum selesai.', 'The Google window was closed before finishing.')
       : e.type === 'popup_failed_to_open' ? L('Pelayar menyekat tetingkap Google. Benarkan pop-up dan cuba lagi.', 'The browser blocked the Google window. Allow pop-ups and try again.') : 'Google: ' + e.type)),
-  }).requestAccessToken({ prompt: '' }));
+  }).requestAccessToken({ prompt }));
   if (r.error) throw Error(r.error === 'access_denied' || /admin/.test(r.error)
     ? L('Google tidak memberi kebenaran. Jika ini akaun moe-dl, pentadbir mungkin menyekat aplikasi luar.', 'Google did not give permission. If this is a moe-dl account, the administrator may be blocking outside apps.') : r.error_description || r.error);
   if (!google.accounts.oauth2.hasGrantedAllScopes(r, SKOP)) throw Error(L('Kebenaran Google Drive tidak ditanda. Sambung semula dan tandakan kotaknya.', 'Google Drive permission was not ticked. Connect again and tick the box.'));
   token = { t: r.access_token, tamat: Date.now() + r.expires_in * 1000 };
   try { sesi?.setItem('ez-token', JSON.stringify(token)); } catch { /* abaikan */ }
 }
+// Lupakan token tanpa menarik balik kebenaran akaun itu.
+export function lepas() { token = null; sesi?.removeItem('ez-token'); }
 export function putus() {
   if (token && globalThis.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.t, () => {});
-  token = null; sesi?.removeItem('ez-token');
+  lepas();
 }
 async function api(url, method = 'GET', body) {
   const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token.t, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
@@ -45,6 +47,12 @@ async function api(url, method = 'GET', body) {
 }
 const cari = async jenis => (await api(`${DRV}?${new URLSearchParams({
   q: `appProperties has { key='ezpbd' and value='${jenis}' } and trashed=false`, orderBy: 'createdTime', fields: 'files(id)', spaces: 'drive' })}`)).files[0]?.id;
+export async function akaun() {
+  const { user } = await api('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)');
+  if (!user?.permissionId) throw Error(L('Akaun Google tidak dapat disahkan. Cuba sambung semula.', 'The Google account could not be verified. Try connecting again.'));
+  return { id: user.permissionId, emel: user.emailAddress || '' };
+}
+export const failData = () => cari('data');
 async function sediaFail() {
   let id = await cari('data');
   if (!id) {

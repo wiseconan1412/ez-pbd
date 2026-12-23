@@ -91,16 +91,43 @@ const contoh = () => lokal.get('contoh') === '1';
 let keadaan = '', masaSegerak;
 const belumSegerak = () => Number(lokal.get('ubah') || 0) > Number(lokal.get('segerak') || 0);
 function lukisAtas() {
-  const c = contoh() ? ['tunggu', L('Data contoh', 'Sample data')] : keadaan === 'jalan' ? ['tunggu', L('Menyegerak…', 'Syncing…')] : keadaan === 'ralat' ? ['ralat', L('Gagal segerak', 'Sync failed')]
+  const c = contoh() ? ['tunggu', L('Data contoh', 'Sample data')] : keadaan === 'jalan' ? ['tunggu', L('Menyegerak…', 'Syncing…')] : keadaan === 'ralat' ? ['ralat', L('Gagal segerak', 'Sync failed')] : keadaan === 'akaun' ? ['ralat', L('Akaun berbeza · Semak', 'Different account · Check')]
     : !idKlien() ? ['', L('Drive belum disediakan', 'Drive not set up')] : !drive.bersambung() ? ['tunggu', belumSegerak() ? L('Belum ke Drive · Sambung', 'Not in Drive yet · Connect') : L('Sambung Drive', 'Connect Drive')]
       : belumSegerak() ? ['tunggu', L('Menunggu segerak', 'Waiting to sync')] : ['ok', `${L('Disimpan ke Drive', 'Saved to Drive')} ${lokal.get('segerak') ? pukul(Number(lokal.get('segerak'))) : ''}`];
   $('#atas').innerHTML = `<div class="jenama kecil"><b>EZ</b>PBD@FH</div><button class="bahasa" data-a="bahasa" aria-label="${L('Tukar ke bahasa Inggeris', 'Switch to Malay')}"><span class="${inggeris() ? '' : 'kini'}">BM</span><span class="${inggeris() ? 'kini' : ''}">EN</span></button><button class="segerak" data-a="segerak"><span class="titik ${c[0]}"></span>${h(c[1])}</button>`;
+}
+const akaunLama = () => { try { return JSON.parse(lokal.get('akaun')); } catch { return null; } };
+let akaunDisahkan = false, pilihAkaun = false, semakan = null;
+const semakAkaun = () => semakan ||= semakAkaunIni().finally(() => { semakan = null; });
+// Pulangkan true hanya jika rekod dalam peranti ini milik akaun yang disambungkan. Tiada apa-apa dihantar sebelum itu.
+async function semakAkaunIni() {
+  if (akaunDisahkan) return true;
+  const kini = await drive.akaun(), lama = akaunLama(), fail = lokal.get('fail'), ada = Object.values(data).some(m => m.size);
+  const terima = () => { lokal.set('akaun', JSON.stringify(kini)); return akaunDisahkan = true; };
+  if (!ada || (lama ? lama.id === kini.id : !fail || await drive.failData() === fail)) return terima();
+  if (dlg.open) { keadaan = 'akaun'; return false; }
+  const pilihanA = (v, tajuk, nota, tanda) => `<label class="barisk"><input type="radio" name="cara" value="${v}" ${tanda ? 'checked' : ''}><span><strong>${tajuk}</strong><br><span class="pudar">${nota}</span></span></label>`;
+  const f = await dialog(`<div><h2>${L('Akaun Google berbeza', 'Different Google account')}</h2><p>${L('Belum ada rekod dihantar.', 'No records have been sent.')}</p></div>
+    <div class="amaran borang"><span>${L('Rekod dalam peranti ini milik', 'Records on this device belong to')} <strong class="emel">${h(lama?.emel || L('akaun lain', 'another account'))}</strong></span><span>${L('Akaun yang baru disambungkan', 'Account just connected')} <strong class="emel">${h(kini.emel)}</strong></span></div>
+    <div class="borang">${pilihanA('asal', L('Kembali ke akaun asal', 'Go back to the original account'), L('Rekod dalam peranti ini tidak berubah.', 'Records on this device do not change.'), true)}
+    ${pilihanA('buka', L('Buka rekod akaun baharu', 'Open the new account’s records'), L('Rekod sekarang dikeluarkan daripada peranti ini. Salinan dalam Drive akaun asal kekal.', 'The current records are removed from this device. The copy in the original account’s Drive is kept.'))}
+    ${pilihanA('salin', L('Ini juga akaun saya. Salin rekod ke sini', 'This is also my account. Copy the records here'), L('Jangan pilih jika akaun ini milik orang lain. Semua nama dan rekod murid akan disalin ke Drive akaun ini.', 'Do not choose this if the account belongs to someone else. All pupil names and records will be copied to this account’s Drive.'))}</div>`, { ok: L('Teruskan', 'Continue') });
+  const cara = f?.get('cara');
+  if (cara === 'salin') return terima();
+  if (cara === 'buka' && (!belumSegerak() || await pasti(L('Rekod belum disimpan', 'Unsaved records'), L('AMARAN: ada rekod yang belum disimpan ke Drive akaun asal dan ia akan hilang. Batalkan dan sambung ke akaun asal dahulu untuk menyimpannya.', 'WARNING: some records are not saved to the original account’s Drive yet and will be lost. Cancel and connect to the original account first to save them.'), L('Buang dan teruskan', 'Discard and continue')))) {
+    clearTimeout(masaSegerak); await kosongkan(); ['ubah', 'segerak', 'ajar', 'fail'].forEach(k => lokal.set(k, null)); st.ajar = null; st.pilihM.clear(); st.tok.clear(); terima(); location.hash = '#/utama'; lukis(); return true;
+  }
+  drive.lepas(); keadaan = ''; pilihAkaun = true;
+  if (cara === 'asal') setTimeout(() => jalanSegerak(true));
+  else toast(L('Google Drive diputuskan. Rekod dalam peranti ini tidak berubah.', 'Google Drive is disconnected. Records on this device did not change.'));
+  return false;
 }
 async function jalanSegerak(manual) {
   if (contoh()) return manual && toast(L('Data contoh tidak dihantar ke Drive. Padam data contoh dalam Tetapan dahulu.', 'Sample data is not sent to Drive. Delete the sample data in Settings first.'));
   if (!idKlien()) { if (manual) location.hash = '#/tetapan'; return; }
   try {
-    if (!drive.bersambung()) { if (!manual) return lukisAtas(); await drive.sambung(idKlien()); }
+    if (!drive.bersambung()) { if (!manual) return lukisAtas(); akaunDisahkan = false; await drive.sambung(idKlien(), pilihAkaun ? 'select_account' : ''); pilihAkaun = false; }
+    if (!await semakAkaun()) return lukisAtas();
     keadaan = 'jalan'; lukisAtas();
     const mula = Date.now(), r = await drive.segerak();
     lokal.set('segerak', mula); lokal.set('fail', r.id); keadaan = '';
@@ -366,7 +393,7 @@ function sTetapan() {
   const f = lokal.get('fail');
   return `<h1>${L('Tetapan', 'Settings')}</h1>
   ${contoh() ? ('<section class="amaran baris antara"><span>' + L('EZ-PBD sedang menggunakan <strong>data contoh</strong>. Ia tidak dihantar ke Drive.', 'EZ-PBD is using <strong>sample data</strong>. It is not sent to Drive.') + '</span><button class="btn bahaya" data-a="contohPadam">' + L('Padam data contoh', 'Delete sample data') + '</button></section>') : ''}
-  <section class="kad borang"><h2>Google Drive</h2><p class="pudar">${L('Semua rekod disimpan dalam satu Google Sheets, dalam folder EZ-PBD di Drive cikgu. EZ-PBD tidak boleh melihat fail lain.', 'All records are saved in one Google Sheet, in the EZ-PBD folder in your Drive. EZ-PBD cannot see your other files.')}</p>
+  <section class="kad borang"><h2>Google Drive</h2><p class="pudar">${L('Semua rekod disimpan dalam satu Google Sheets, dalam folder EZ-PBD di Drive cikgu. EZ-PBD tidak boleh melihat fail lain.', 'All records are saved in one Google Sheet, in the EZ-PBD folder in your Drive. EZ-PBD cannot see your other files.')}</p>${akaunLama() && !contoh() ? `<p>${L('Rekod dalam peranti ini milik', 'Records on this device belong to')} <strong class="emel">${h(akaunLama().emel)}</strong></p>` : ''}
     <div class="baris"><button type="button" class="btn utama" data-a="segerak">${drive.bersambung() ? L('Segerak sekarang', 'Sync now') : L('Sambung dan segerak', 'Connect and sync')}</button>${f ? `<a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f)}">${L('Buka fail', 'Open file')}</a>` : ''}${drive.bersambung() ? ('<button type="button" class="btn kosong" data-a="putus">' + L('Putuskan', 'Disconnect') + '</button>') : ''}</div>
     <details><summary>Google Client ID</summary><form class="borang" data-f="client">${medan('Google Client ID', `<input name="client" value="${h(idKlien())}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false">`)}<div class="baris"><button class="btn">${L('Simpan ID', 'Save ID')}</button></div></form></details>
     <p class="pudar">${L('Ubah rekod dalam EZ-PBD sahaja. Perubahan yang ditaip terus dalam Google Sheets tidak dikesan.', 'Change records in EZ-PBD only. Edits typed directly in Google Sheets are not detected.')}</p></section>
@@ -533,7 +560,7 @@ const muatTurun = (nama, isi, jenis) => { const a = document.createElement('a');
 /* ---------- Tindakan ---------- */
 const TINDAKAN = {
   bahasa() { tukarBahasa(); JENIS = buatJenis(); NAV = buatNav(); $('#toast').classList.remove('buka'); lukis(); $('[data-a=bahasa]').focus(); },
-  segerak: () => jalanSegerak(true), putus() { drive.putus(); lukis(); },
+  segerak: () => jalanSegerak(true), putus() { drive.putus(); akaunDisahkan = false; pilihAkaun = true; keadaan = ''; lukis(); },
   graf(b) {
     const k = b.dataset.k, lain = k === 'kelas' ? 'subjek' : 'kelas', id = b.dataset.id, list = senaraiAjar(); graf[k] = id || null;
     if (id && graf[lain] && !list.some(a => a[k + 'Id'] === id && a[lain + 'Id'] === graf[lain])) graf[lain] = null;
@@ -708,7 +735,7 @@ const TINDAKAN = {
   pulih: () => $('#failPulih').click(),
   async kosongkan() {
     if (!await pasti(L('Kosongkan peranti ini?', 'Clear this device?'), belumSegerak() && !contoh() ? L('AMARAN: ada rekod yang belum disimpan ke Drive dan ia akan hilang. Muat turun sandaran dahulu.', 'WARNING: some records are not saved to Drive yet and will be lost. Download a backup first.') : L('Rekod dalam peranti ini dipadam. Salinan dalam Google Drive kekal.', 'Records on this device are deleted. The copy in Google Drive is kept.'), L('Kosongkan', 'Clear'))) return;
-    await kosongkan(); ['contoh', 'ubah', 'segerak', 'ajar'].forEach(k => lokal.set(k, null)); location.hash = '#/utama'; lukis();
+    await kosongkan(); akaunDisahkan = false; ['contoh', 'ubah', 'segerak', 'ajar', 'fail', 'akaun'].forEach(k => lokal.set(k, null)); location.hash = '#/utama'; lukis();
   },
   async contohPadam() { await kosongkan(); ['contoh', 'ubah', 'segerak', 'ajar'].forEach(k => lokal.set(k, null)); location.hash = '#/utama'; lukis(); toast(L('Data contoh dipadam. EZ-PBD sedia untuk data sebenar.', 'Sample data deleted. EZ-PBD is ready for real data.')); },
   contoh() {

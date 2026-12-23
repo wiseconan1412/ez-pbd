@@ -73,7 +73,7 @@ const cadang = avg => avg == null ? null : Math.min(6, Math.max(1, Math.round(av
 const lencana = v => v === '' || v == null ? '<span class="pudar">–</span>' : `<span class="lencana v${h(v)}">${v === 'TD' ? 'TD' : 'TP' + h(v)}</span>`;
 const pilihanAjar = (list, kini) => pilih(list.map(a => [a.id, `${a.kelas.nama} · ${a.subjek.nama}`]), kini);
 const JENIS_SAH = new Set(['UPSA', 'PBD', 'UASA']);
-const st = { jenis: JENIS_SAH.has(lokal.get('jenis')) ? lokal.get('jenis') : 'PBD', tarikh: null, tkhUjian: {}, pilihM: new Set(), ajar: lokal.get('ajar'), sp: {}, tapis: 'semua', kelasTok: null, tok: new Set(), subjek: null, tahun: null };
+const st = { jenis: JENIS_SAH.has(lokal.get('jenis')) ? lokal.get('jenis') : 'PBD', tarikh: null, tkhUjian: {}, pilihM: new Set(), ajar: lokal.get('ajar'), sp: {}, tapis: 'semua', kelasTok: null, tok: new Set(), sebab: { 1: '', '-1': '' }, subjek: null, tahun: null };
 const ajarKini = () => { const l = senaraiAjar(), a = l.find(a => a.id === st.ajar) || l[0]; st.ajar = a?.id; return a; };
 const pukul = t => new Date(t).toLocaleTimeString(lokasi(), { hour: '2-digit', minute: '2-digit' });
 
@@ -117,10 +117,10 @@ function tangga(kira, label) {
   return `<div class="tangga" role="img" aria-label="${h(label)}: ${kira.map((n, i) => `TP${i + 1} ${n}`).join(', ')}"><div class="lantai" aria-hidden="true"><div class="petakan"></div>${kira.map((n, i) => `<div class="blok v${i + 1} ${kosongT || n ? '' : 'sifar'}" style="--i:${i};--t:${Math.round(kosongT ? 24 + i * 22 : n ? 26 + n / maks * 114 : 3)}px"><i class="dp"><b>${i + 1}</b></i><i class="ka"></i><i class="kr"></i><i class="at"></i>${kosongT ? '' : `<span>${n}</span>`}</div>`).join('')}</div></div>`;
 }
 let masaRaikan;
-function raikan(besar, kecil) {
+function raikan(besar, kecil, merah) {
   $('#raikan')?.remove(); clearTimeout(masaRaikan); if (!gerak()) return;
-  const e = document.createElement('div'); e.id = 'raikan'; e.setAttribute('aria-hidden', 'true');
-  e.innerHTML = `<div class="syiling"><div class="muka"><b>${h(besar)}</b><span>${h(kecil)}</span></div><div class="muka blk"><b>EZ</b></div></div>${Array.from({ length: 18 }, (_, i) => `<i class="v${i % 6 + 1}" style="--s:${i * 20}deg;--r:${120 + i * 37 % 90}px"></i>`).join('')}`;
+  const e = document.createElement('div'); e.id = 'raikan'; e.className = merah ? 'merah' : ''; e.setAttribute('aria-hidden', 'true');
+  e.innerHTML = `<div class="syiling"><div class="muka"><b>${h(besar)}</b><span>${h(kecil)}</span></div><div class="muka blk"><b>EZ</b></div></div>${Array.from({ length: merah ? 0 : 18 }, (_, i) => `<i class="v${i % 6 + 1}" style="--s:${i * 20}deg;--r:${120 + i * 37 % 90}px"></i>`).join('')}`;
   document.body.append(e); masaRaikan = setTimeout(() => e.remove(), 1700);
 }
 // Seret untuk memusing tangga; kad condong mengikut tetikus.
@@ -296,14 +296,17 @@ function sToken() {
   if (st.kelasTok !== k.id) { st.kelasTok = k.id; st.tok.clear(); }
   const murid = muridKelas(k.id), ids = new Set(murid.map(m => m.id)), tok = senarai('token', t => ids.has(t.muridId)), jum = {};
   st.tok.forEach(id => ids.has(id) || st.tok.delete(id));
-  for (const t of tok) jum[t.muridId] = (jum[t.muridId] || 0) + Number(t.nilai);
+  for (const t of tok) { const j = jum[t.muridId] ||= { tambah: 0, tolak: 0 }, n = Number(t.nilai); j[n > 0 ? 'tambah' : 'tolak'] += n; }
   return `<div><h1>${L('Token sahsiah', 'Character tokens')}</h1><p class="pudar">${L('Tekan seorang atau beberapa murid, kemudian beri pujian atau teguran.', 'Tap one or more pupils, then give praise or a reminder.')}</p></div>
   <section class="kad baris"><div class="tumbuh">${medan(L('Kelas', 'Class'), `<select data-c="kelasTok">${pilih(ks.map(k => [k.id, k.nama]), k.id)}</select>`)}</div><button class="btn" style="align-self:end" data-a="tokSemua">${murid.length && st.tok.size === murid.length ? L('Nyahpilih semua', 'Clear selection') : L('Pilih semua', 'Select all')}</button></section>
-  <div class="grid">${murid.map(m => `<button class="tok" data-a="tok" data-id="${m.id}" aria-pressed="${st.tok.has(m.id)}"><span>${namaIkon(m)}</span><b class="${jum[m.id] < 0 ? 'neg' : ''}">${jum[m.id] > 0 ? '+' : ''}${jum[m.id] || 0}</b></button>`).join('')}</div>
+  <div class="grid">${murid.map(m => `<button class="tok" data-a="tok" data-id="${m.id}" aria-pressed="${st.tok.has(m.id)}"><span>${namaIkon(m)}</span>${kiraTok(jum[m.id])}</button>`).join('')}</div>
   <div id="tokbar">${tokBar()}</div>
-  <section class="kad"><h2>${L('Rekod terkini', 'Recent records')}</h2>${tok.sort((a, b) => b.u - a.u).slice(0, 20).map(t => `<div class="butir"><b style="min-width:30px">${t.nilai > 0 ? '+' : ''}${h(t.nilai)}</b><span class="tumbuh">${h(ambil('murid', t.muridId)?.nama)}<br><span class="pudar">${h(teksSebab(t.sebab))} · ${tarikhMs(t.tarikh)}</span></span><button class="btn kosong bahaya" data-a="tokPadam" data-id="${t.id}">${L('Padam', 'Delete')}</button></div>`).join('') || ('<p class="pudar">' + L('Belum ada token.', 'No tokens yet.') + '</p>')}</section>`;
+  <section class="kad"><h2>${L('Rekod terkini', 'Recent records')}</h2>${tok.sort((a, b) => b.u - a.u).slice(0, 20).map(t => `<div class="butir"><b class="${t.nilai > 0 ? 'tambah' : 'tolak'}">${tanda(t.nilai)}</b><span class="tumbuh">${h(ambil('murid', t.muridId)?.nama)}<br><span class="pudar">${h(teksSebab(t.sebab) || namaTok(t.nilai))} · ${tarikhMs(t.tarikh)}</span></span><button class="btn kosong bahaya" data-a="tokPadam" data-id="${t.id}">${L('Padam', 'Delete')}</button></div>`).join('') || ('<p class="pudar">' + L('Belum ada token.', 'No tokens yet.') + '</p>')}</section>`;
 }
-const tokBar = () => st.tok.size ? `<section class="kad lekat baris antara"><strong>${st.tok.size} ${L('murid dipilih', 'pupils selected')}</strong><div class="baris"><button class="btn utama" data-a="tokBeri" data-n="1">${L('Beri pujian', 'Give praise')}</button><button class="btn bahaya" data-a="tokBeri" data-n="-1">${L('Beri teguran', 'Give a reminder')}</button></div></section>` : '';
+const tanda = n => (n > 0 ? '+' : '−') + Math.abs(n), namaTok = n => n > 0 ? L('Pujian', 'Praise') : L('Teguran', 'Reminder');
+const kiraTok = j => `<span class="kt">${j?.tambah ? `<b class="tambah">${tanda(j.tambah)}</b>` : ''}${j?.tolak ? `<b class="tolak">${tanda(j.tolak)}</b>` : ''}<b class="bersih" title="${L('Jumlah', 'Total')}">${j ? String(j.tambah + j.tolak).replace('-', '−') : 0}</b></span>`;
+// Satu tekan terus menambah (biru) atau menolak (merah). Sebab adalah pilihan.
+const tokBar = () => st.tok.size ? `<section class="kad lekat tokpanel"><strong>${satu(`${st.tok.size}${L(' murid dipilih', ' pupils selected')}`)}</strong>${[1, -1].map(n => `<div class="tokbaris"><b class="${n > 0 ? 'tambah' : 'tolak'}">${namaTok(n)}</b><select data-c="sebab" data-n="${n}" aria-label="${L('Sebab ', 'Reason for ')}${namaTok(n).toLowerCase()}">${pilih([['', L('Sebab (pilihan)', 'Reason (optional)')], ...SEBAB.filter(s => s[0] === n).map(s => [s[1], teksSebab(s[1])]), ['*', L('Sebab lain…', 'Other reason…')]], st.sebab[n])}</select><div class="toklima" role="group" aria-label="${namaTok(n)}">${[1, 2, 3, 4, 5].map(x => `<button class="${n > 0 ? 'tambah' : 'tolak'}" data-a="tokBeri" data-n="${n * x}">${tanda(n * x)}</button>`).join('')}</div></div>`).join('')}</section>` : '';
 
 function sKelas(id) {
   const k = id && ambil('kelas', id);
@@ -554,10 +557,11 @@ const TINDAKAN = {
   tok(b) { const id = b.dataset.id; st.tok.has(id) ? st.tok.delete(id) : st.tok.add(id); b.setAttribute('aria-pressed', st.tok.has(id)); $('#tokbar').innerHTML = tokBar(); },
   tokSemua() { const m = muridKelas(st.kelasTok); st.tok = st.tok.size === m.length ? new Set() : new Set(m.map(x => x.id)); lukis(); },
   async tokBeri(b) {
-    const n = Number(b.dataset.n), l = SEBAB.filter(s => s[0] === n);
-    const f = await dialog(`<h2>${n > 0 ? L('Pujian', 'Praise') : L('Teguran', 'Reminder')}${L(' untuk ', ' for ')}${st.tok.size}${L(' murid', ' pupils')}</h2>${medan(L('Sebab', 'Reason'), `<select name="s">${pilih(l.map(s => [s[1], teksSebab(s[1])]))}</select>`)}${medan(L('Sebab lain (pilihan)', 'Other reason (optional)'), '<input name="lain" maxlength="80">')}${medan(L('Bilangan token', 'Number of tokens'), `<select name="n">${pilih([1, 2, 3, 4, 5].map(x => [x, x]))}</select>`)}`, { ok: L('Beri token', 'Give tokens') });
-    if (!f) return; const rows = simpan('token', [...st.tok].map(muridId => ({ muridId, nilai: n * f.get('n'), sebab: f.get('lain').trim() || f.get('s'), tarikh: hariIni() })));
-    raikan((n > 0 ? '+' : '−') + f.get('n'), n > 0 ? L('Pujian', 'Praise') : L('Teguran', 'Reminder')); st.tok.clear(); lukis(); toast(`${L('Token diberi kepada', 'Tokens given to')} ${rows.length}${L(' murid', ' pupils')}.`, L('Buat asal', 'Undo'), () => { padam('token', rows.map(r => r.id)); lukis(); });
+    const n = Number(b.dataset.n), p = Math.sign(n), ids = [...st.tok]; let sebab = st.sebab[p]; if (!ids.length) return;
+    if (sebab === '*') { const f = await dialog(`<h2>${namaTok(n)} ${tanda(n)}</h2>${medan(L('Sebab', 'Reason'), '<input name="s" maxlength="80" autofocus>')}`, { ok: L('Beri token', 'Give tokens') }); if (!f) return; sebab = f.get('s').trim(); }
+    const rows = simpan('token', ids.map(muridId => ({ muridId, nilai: n, sebab, tarikh: hariIni() })));
+    st.tok.clear(); st.sebab = { 1: '', '-1': '' }; lukis(); raikan(tanda(n), namaTok(n), n < 0);
+    toast(`${tanda(n)} ${L('token untuk', n === 1 || n === -1 ? 'token for' : 'tokens for')} ${rows.length}${L(' murid', ' pupils')}.`, L('Buat asal', 'Undo'), () => { padam('token', rows.map(r => r.id)); lukis(); });
   },
   tokPadam(b) { const r = ambil('token', b.dataset.id); padam('token', r.id); lukis(); toast(L('Token dipadam.', 'Token deleted.'), L('Buat asal', 'Undo'), () => { simpan('token', { ...r, d: 0 }); lukis(); }); },
   async kelasEdit(b) {
@@ -668,6 +672,7 @@ main.addEventListener('change', async e => {
     try { const j = JSON.parse(await el.files[0].text()); if (j.ezpbd !== 1) throw 0; let n = 0; for (const t in JADUAL) n += gabung(t, j.data[t] || []); if (n) { lokal.set('ubah', Date.now()); jadualSegerak(); } lukis(); toast(`${n} ${L('baris dipulihkan daripada sandaran.', 'rows restored from the backup.')}`); } catch { toast(L('Ini bukan fail sandaran EZ-PBD.', 'This is not an EZ-PBD backup file.')); } return;
   }
   if (!c) return;
+  if (c === 'sebab') { st.sebab[el.dataset.n] = v; return; }
   if (c === 'pilihM') { v === 'semua' ? $$('[data-c=pilihM]').forEach(x => { x.checked = el.checked; if (x.value !== 'semua') st.pilihM[el.checked ? 'add' : 'delete'](x.value); }) : st.pilihM[el.checked ? 'add' : 'delete'](v); $('#tokbar').innerHTML = muridBar(); return; }
   if (c === 'tarikh') { if (v && v > hariIni()) toast(L('Tarikh akan datang tidak boleh dipilih.', 'Future dates cannot be chosen.')); else st.tarikh = v && v !== hariIni() ? v : null; }
   else if (c === 'tkhUjian') {
